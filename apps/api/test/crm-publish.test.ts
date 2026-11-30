@@ -172,6 +172,8 @@ describe("envio da análise ao CRM", () => {
       publishComment: true,
       publishTasks: true,
       publishFields: true,
+      syncPipelineId: null,
+      syncPipelineName: null,
     });
 
     crm.failTask = "Revisar metas";

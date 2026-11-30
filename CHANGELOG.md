@@ -4,6 +4,17 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Não lançado]
 
+### Carteira do funil (Bitrix24)
+
+- Importa as empresas dos negócios de um funil escolhido como clientes:
+  - sem receita;
+  - responsável definido pelo e-mail do usuário no Bitrix24;
+  - sem duplicar clientes já cadastrados.
+- Reuniões de clientes importados já nascem vinculadas ao negócio principal, e a análise vai para o card.
+- Webhook de saída do Bitrix24 mantém a carteira atualizada (negócio criado, alterado ou movido de funil), com
+  conferência do token de aplicação.
+- A página do cliente mostra a empresa, o negócio e a etapa no CRM.
+
 ### Novo visual do dashboard e "Tarefas"
 
 - Dashboard redesenhado no Claude Design e aplicado com dados reais:

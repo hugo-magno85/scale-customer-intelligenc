@@ -26,7 +26,7 @@ import {
   users,
   type Tx,
 } from "@sci/db";
-import { ensureSkillVersion } from "@sci/jobs";
+import { autoLinkMeetingToCustomer, ensureSkillVersion } from "@sci/jobs";
 import { generateToken, hashToken } from "@sci/security";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
@@ -171,6 +171,14 @@ export async function meetingRoutes(base: FastifyInstance) {
           })
           .returning({ id: meetings.id });
         await replaceParticipants(tx, req.tenant!.tenantId, row!.id, b.participants);
+        // Cliente com empresa importada do CRM: a reunião já nasce vinculada ao negócio principal
+        if (b.customerId)
+          await autoLinkMeetingToCustomer(tx, {
+            tenantId: req.tenant!.tenantId,
+            meetingId: row!.id,
+            customerId: b.customerId,
+            userId: req.auth!.userId,
+          });
         await audit(tx, req, {
           action: "meeting.created",
           entityType: "meeting",
@@ -239,6 +247,13 @@ export async function meetingRoutes(base: FastifyInstance) {
           patch.playbookVersionId = b.playbookId ? await publishedVersionOf(tx, b.playbookId) : null;
         }
         if (Object.keys(patch).length) await tx.update(meetings).set(patch).where(eq(meetings.id, m.id));
+        if (patch.customerId !== undefined && patch.customerId !== m.customerId)
+          await autoLinkMeetingToCustomer(tx, {
+            tenantId: req.tenant!.tenantId,
+            meetingId: m.id,
+            customerId: patch.customerId,
+            userId: req.auth!.userId,
+          });
         await audit(tx, req, {
           action: "meeting.updated",
           entityType: "meeting",

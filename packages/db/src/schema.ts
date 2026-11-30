@@ -610,6 +610,40 @@ export const integrationSyncs = pgTable("integration_syncs", {
   analysisId: uuid("analysis_id"),
 });
 
+// --- 0010: carteira importada do CRM -----------------------------------------
+export const crmCustomerRefs = pgTable("crm_customer_refs", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  customerId: uuid("customer_id").notNull(),
+  connectionId: uuid("connection_id").notNull(),
+  provider: text("provider", { enum: ["bitrix24", "pipedrive", "rdstation", "zoho"] }).notNull(),
+  externalCompanyId: text("external_company_id").notNull(),
+  companyName: text("company_name"),
+  companyUrl: text("company_url"),
+  externalDealId: text("external_deal_id"),
+  dealTitle: text("deal_title"),
+  dealStage: text("deal_stage"),
+  dealUrl: text("deal_url"),
+  pipelineId: text("pipeline_id"),
+  externalOwnerId: text("external_owner_id"),
+  ownerName: text("owner_name"),
+  syncedAt: ts("synced_at").notNull().defaultNow(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+export const crmEventHooks = pgTable("crm_event_hooks", {
+  connectionId: uuid("connection_id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  keyHash: text("key_hash").notNull(),
+  encryptedAppToken: text("encrypted_app_token"),
+  lastEventAt: ts("last_event_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
 export const allTables = {
   tenants,
   users,
@@ -644,4 +678,6 @@ export const allTables = {
   crmConnections,
   meetingCrmLinks,
   integrationSyncs,
+  crmCustomerRefs,
+  crmEventHooks,
 };

@@ -268,3 +268,79 @@ describe("Bitrix24 — chamadas", () => {
     expect(r.warnings[0]).toMatch(/permissão de configurar o CRM/);
   });
 });
+
+describe("Bitrix24 — leitura do funil (importação da carteira)", () => {
+  it("lista os funis de negócios", async () => {
+    const { c, calls } = client({
+      "crm.category.list": {
+        body: {
+          result: {
+            categories: [
+              { id: 0, name: "Geral", isDefault: "Y" },
+              { id: 3, name: "Carteira CS", isDefault: "N" },
+            ],
+          },
+        },
+      },
+    });
+    expect(await c.listPipelines()).toEqual([
+      { id: "0", name: "Geral", isDefault: true },
+      { id: "3", name: "Carteira CS", isDefault: false },
+    ]);
+    expect(calls[0]!.body).toEqual({ entityTypeId: 2 });
+  });
+
+  it("pagina os negócios do funil pelo campo next", async () => {
+    const d = (id: string, company: string) => ({
+      ID: id,
+      TITLE: `N${id}`,
+      COMPANY_ID: company,
+      ASSIGNED_BY_ID: "1",
+      STAGE_ID: "C3:NEW",
+      CATEGORY_ID: "3",
+      CLOSED: "N",
+    });
+    const { c, calls } = client({
+      "crm.deal.list": [
+        { body: { result: [d("9", "7"), d("8", "0")], next: 50, total: 51 } },
+        { body: { result: [d("1", "5")], total: 51 } },
+      ],
+    });
+    const pages = [];
+    for await (const p of c.listPipelineDeals("3")) pages.push(p);
+    expect(pages).toHaveLength(2);
+    expect(pages[0]![1]!.companyId).toBeNull();
+    expect(pages[0]![0]).toMatchObject({
+      id: "9",
+      companyId: "7",
+      pipelineId: "3",
+      url: "https://acme.bitrix24.com.br/crm/deal/details/9/",
+    });
+    expect(calls.map((x) => x.body.start)).toEqual([0, 50]);
+    expect(calls[0]!.body.FILTER).toEqual({ CATEGORY_ID: 3 });
+    await expect(c.listPipelineDeals("3 OR 1").next()).rejects.toThrow("Funil inválido");
+  });
+
+  it("busca empresas por lote (@ID) e usuários com e-mail", async () => {
+    const { c, calls } = client({
+      "crm.company.list": { body: { result: [{ ID: "7", TITLE: " Padaria " }] } },
+      "user.get": { body: { result: [{ ID: "1", NAME: "Ana", LAST_NAME: "Lima", EMAIL: "Ana@X.com " }] } },
+    });
+    const cs = await c.getCompanies(["7", "7", "x"]);
+    expect(cs.get("7")).toEqual({
+      id: "7",
+      name: "Padaria",
+      url: "https://acme.bitrix24.com.br/crm/company/details/7/",
+    });
+    expect(calls[0]!.body.filter).toEqual({ "@ID": [7] });
+    const us = await c.getUsers(["1"]);
+    expect(us.get("1")).toEqual({ id: "1", name: "Ana Lima", email: "ana@x.com" });
+  });
+
+  it("negócio inexistente devolve null", async () => {
+    const { c } = client({
+      "crm.deal.get": { status: 400, body: { error: "", error_description: "Not found" } },
+    });
+    expect(await c.getDeal("123")).toBeNull();
+  });
+});

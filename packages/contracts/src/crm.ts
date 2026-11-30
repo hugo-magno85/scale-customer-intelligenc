@@ -41,6 +41,13 @@ export const CrmConnectionSettings = z.object({
   publishComment: z.boolean().default(true),
   publishTasks: z.boolean().default(true),
   publishFields: z.boolean().default(true),
+  /** Funil (pipeline) cujos negócios formam a carteira importada. Só Bitrix24 por enquanto. */
+  syncPipelineId: z
+    .string()
+    .regex(/^\d{1,10}$/)
+    .nullable()
+    .default(null),
+  syncPipelineName: z.string().max(200).nullable().default(null),
 });
 export type CrmConnectionSettings = z.infer<typeof CrmConnectionSettings>;
 
@@ -136,3 +143,55 @@ export const CrmPublishSync = z.object({
   updatedAt: z.string(),
 });
 export type CrmPublishSync = z.infer<typeof CrmPublishSync>;
+
+/** Funil do CRM disponível para importar a carteira. */
+export const CrmPipeline = z.object({ id: z.string(), name: z.string(), isDefault: z.boolean() });
+export type CrmPipeline = z.infer<typeof CrmPipeline>;
+
+/** Importação da carteira (última execução) e endereço de eventos do CRM. */
+export const CrmCustomerSync = z.object({
+  id: Uuid,
+  status: z.enum(["pending", "running", "succeeded", "failed", "needs_approval", "cancelled"]),
+  pipelineId: z.string().nullable(),
+  deals: z.number().int(),
+  companies: z.number().int(),
+  created: z.number().int(),
+  updated: z.number().int(),
+  matchedExisting: z.number().int(),
+  withoutCompany: z.number().int(),
+  ownersUnmatched: z.array(z.string()),
+  truncated: z.boolean(),
+  error: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type CrmCustomerSync = z.infer<typeof CrmCustomerSync>;
+
+export const CrmCustomerSyncState = z.object({
+  /** Clientes da plataforma vinculados a empresas desta conexão. */
+  linkedCustomers: z.number().int(),
+  lastSync: CrmCustomerSync.nullable(),
+  /** Webhook de saída: endereço gerado (mostrado uma vez ao gerar) e situação do token. */
+  events: z.object({
+    configured: z.boolean(),
+    hasAppToken: z.boolean(),
+    lastEventAt: z.string().nullable(),
+  }),
+});
+export type CrmCustomerSyncState = z.infer<typeof CrmCustomerSyncState>;
+
+/** Vínculo do cliente com a empresa e o negócio principal no CRM (centro de comando). */
+export const CustomerCrmRef = z.object({
+  provider: CrmProviderKey,
+  connectionId: Uuid,
+  companyId: z.string(),
+  companyName: z.string().nullable(),
+  companyUrl: z.string().nullable(),
+  dealId: z.string().nullable(),
+  dealTitle: z.string().nullable(),
+  dealStage: z.string().nullable(),
+  dealUrl: z.string().nullable(),
+  ownerName: z.string().nullable(),
+  syncedAt: z.string(),
+});
+export type CustomerCrmRef = z.infer<typeof CustomerCrmRef>;

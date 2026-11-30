@@ -83,6 +83,40 @@ Ao concluir a análise de uma reunião com registro vinculado, o worker envia ao
 - Na reunião (Calls → reunião → Vincular registro do CRM) aparecem o status, o que foi gravado e os avisos, com o botão "Enviar análise ao CRM" ou "Reenviar o que falhou".
 - O worker precisa de `SCI_ENCRYPTION_KEYS` (a mesma chave da API) e de `PUBLIC_APP_URL`. As duas já estão no `stack.yml`.
 
+### Carteira do funil (Bitrix24)
+
+Importa a base de clientes de um funil específico e mantém a carteira atualizada.
+
+- **Escolha do funil**: Integrações → conexão Bitrix24 → "Escolher funil" (lista real via
+  `crm.category.list`, `entityTypeId: 2`).
+- **Importação** ("Sincronizar agora", em segundo plano): `crm.deal.list` filtrado por `CATEGORY_ID`,
+  do mais recente para o mais antigo, em páginas de 50 (limite de 5.000 negócios por execução).
+  - Cada **empresa** dos negócios vira um cliente. Negócios sem empresa são ignorados e contados.
+  - O negócio mais recente da empresa é o **negócio principal**.
+  - **Receita não é importada.**
+  - Responsável: o `ASSIGNED_BY_ID` do negócio é buscado em `user.get`. Se o e-mail for de um membro ativo
+    do tenant, ele vira o responsável. Se não for, o cliente fica sem responsável e o nome aparece no aviso.
+  - Cliente já cadastrado à mão com o mesmo nome é reaproveitado (não duplica). Repetir a importação
+    atualiza nome, responsável e negócio principal.
+  - Nada é escrito no Bitrix24.
+- **Vínculo automático da reunião**: ao criar a reunião (ou trocar o cliente dela) com um cliente importado,
+  ela já nasce vinculada ao negócio principal (origem automática). A análise vai para esse card.
+  Vínculo manual nunca é substituído.
+- **Centro de comando**: a página do cliente mostra a empresa, o negócio, a etapa e o responsável no CRM,
+  com links para o Bitrix24.
+- **Atualização automática (webhook de saída)**:
+  1. Em Integrações, clique em "Gerar endereço". O endereço aparece uma única vez; a plataforma guarda só
+     o hash da chave.
+  2. No Bitrix24, crie o webhook de saída com esse endereço e os eventos `ONCRMDEALADD`,
+     `ONCRMDEALUPDATE` e `ONCRMDEALMOVETOCATEGORY`.
+  3. Cole o "Token de aplicação" do Bitrix24 em Integrações. Ele é guardado cifrado.
+  - Cada evento é conferido pelo `auth[application_token]` e pelo portal (`auth[domain]`). Sem o token
+    cadastrado, o evento é recusado.
+  - O evento traz só o ID do negócio. A plataforma consulta o negócio pelo webhook de entrada e atualiza
+    o cliente apenas se o negócio estiver no funil escolhido.
+- Tabelas: `crm_customer_refs` (cliente ↔ empresa e negócio principal, RLS forçado) e `crm_event_hooks`
+  (RLS habilitado, resolvido pela função `app.resolve_crm_event_hook`, SECURITY DEFINER).
+
 ## Pipedrive — token de API (disponível)
 
 Homologado com conta real em 27/11/2026: conexão, vínculo por URL, nota, atividade e campos do negócio.

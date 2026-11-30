@@ -44,7 +44,7 @@ import { requirePermission, tenantTx } from "../plugins/context.js";
 
 const Id = z.object({ id: z.uuid() });
 let keyring: Keyring | null | undefined;
-function getKeyring(): Keyring {
+export function getKeyring(): Keyring {
   if (keyring === undefined) {
     try {
       keyring = keyringFromEnv();

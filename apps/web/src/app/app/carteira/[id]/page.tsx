@@ -3,8 +3,10 @@
 import {
   INDICATOR_LABELS,
   MEETING_TYPE_LABELS,
+  CRM_LABELS,
   type Contact,
   type Customer,
+  type CustomerCrmRef,
   type HealthSnapshot,
   type Meeting,
 } from "@sci/contracts";
@@ -26,6 +28,7 @@ export default function CustomerPage() {
   const health = useApi<{ current: HealthSnapshot | null; history: HealthSnapshot[] }>(
     can("analyses.read") ? `/customers/${id}/health` : null,
   );
+  const crmRefs = useApi<CustomerCrmRef[]>(`/customers/${id}/crm-refs`);
   const [err, setErr] = useState<string | null>(null);
 
   async function addContact(e: FormEvent<HTMLFormElement>) {
@@ -53,6 +56,49 @@ export default function CustomerPage() {
         title={c.name}
         subtitle={[c.segment, c.ownerName].filter(Boolean).join(" · ") || undefined}
       />
+      {crmRefs.data?.map((r) => (
+        <Card key={r.connectionId} className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+          <div className="text-xs uppercase tracking-wide text-ink-soft">{CRM_LABELS[r.provider]}</div>
+          <div>
+            Empresa:{" "}
+            {r.companyUrl ? (
+              <a
+                className="font-medium text-brand hover:underline"
+                href={r.companyUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {r.companyName ?? r.companyId}
+              </a>
+            ) : (
+              <span className="font-medium">{r.companyName ?? r.companyId}</span>
+            )}
+          </div>
+          {r.dealId && (
+            <div>
+              Negócio:{" "}
+              {r.dealUrl ? (
+                <a
+                  className="font-medium text-brand hover:underline"
+                  href={r.dealUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {r.dealTitle ?? r.dealId}
+                </a>
+              ) : (
+                <span className="font-medium">{r.dealTitle ?? r.dealId}</span>
+              )}
+              {r.dealStage ? <span className="text-ink-soft"> · etapa {r.dealStage}</span> : null}
+            </div>
+          )}
+          {r.ownerName && <div className="text-ink-soft">Responsável no CRM: {r.ownerName}</div>}
+          <div className="ml-auto text-xs text-ink-soft">
+            Atualizado em {new Date(r.syncedAt).toLocaleString("pt-BR")} · as reuniões deste cliente vão para
+            este negócio
+          </div>
+        </Card>
+      ))}
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>
           <div className="text-xs uppercase tracking-wide text-ink-soft">Receita mensal</div>

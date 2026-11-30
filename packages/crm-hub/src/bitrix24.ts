@@ -95,6 +95,27 @@ const RETRYABLE = new Set([
   "BITRIX_REST_V3_EXCEPTION_LIMITER_QUERYTIMELIMITEXCEPTION",
 ]);
 
+export interface BitrixDeal {
+  id: string;
+  title: string;
+  companyId: string | null;
+  ownerId: string | null;
+  stage: string | null;
+  pipelineId: string | null;
+  closed: boolean;
+  url: string;
+}
+
+/** Leitura de funis e negócios (importação da carteira). Docs: crm.category.list, crm.deal.list, crm.company.list, user.get. */
+export interface BitrixPipelineReader {
+  listPipelines(): Promise<{ id: string; name: string; isDefault: boolean }[]>;
+  /** Negócios do funil, mais recentes primeiro, em páginas de 50. */
+  listPipelineDeals(pipelineId: string): AsyncGenerator<BitrixDeal[]>;
+  getDeal(id: string): Promise<BitrixDeal | null>;
+  getCompanies(ids: string[]): Promise<Map<string, { id: string; name: string; url: string }>>;
+  getUsers(ids: string[]): Promise<Map<string, { id: string; name: string; email: string | null }>>;
+}
+
 export interface BitrixOptions {
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
@@ -122,15 +143,24 @@ const limiterFor = (host: string) => {
 export function createBitrixClient(
   webhook: BitrixWebhook,
   o: BitrixOptions = {},
-): CrmClient & {
-  call<T>(method: string, params?: Record<string, unknown>): Promise<T>;
-} {
+): CrmClient &
+  BitrixPipelineReader & {
+    call<T>(method: string, params?: Record<string, unknown>): Promise<T>;
+  } {
   const f = o.fetch ?? fetch;
   const sleep = o.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   const limiter = o.limiter ?? limiterFor(webhook.host);
   const max = o.maxRetries ?? 3;
 
   async function call<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+    return (await request<T>(method, params)).result;
+  }
+
+  /** Chamada com o envelope completo (listas trazem `next` e `total` para paginar). */
+  async function request<T>(
+    method: string,
+    params: Record<string, unknown> = {},
+  ): Promise<{ result: T; next?: number; total?: number }> {
     let last: CrmHttpError | null = null;
     for (let attempt = 0; attempt <= max; attempt++) {
       await limiter.take();
@@ -148,13 +178,14 @@ export function createBitrixClient(
         if (attempt < max) await sleep(Math.min(8000, 500 * 2 ** attempt));
         continue;
       }
-      let body: { result?: T; error?: string; error_description?: string } = {};
+      let body: { result?: T; next?: number; total?: number; error?: string; error_description?: string } =
+        {};
       try {
         body = (await res.json()) as typeof body;
       } catch {
         /* resposta sem JSON */
       }
-      if (res.ok && !body.error) return body.result as T;
+      if (res.ok && !body.error) return { result: body.result as T, next: body.next, total: body.total };
       const code = body.error ?? "";
       const retryable = RETRYABLE.has(code.toUpperCase()) || res.status === 429 || res.status >= 500;
       last = retryable
@@ -219,9 +250,110 @@ export function createBitrixClient(
     if (!/^\d{1,12}$/.test(id)) throw new CrmHttpError("ID do registro inválido", 400, false);
   };
   const OWNER_PREFIX: Record<CrmEntityType, string> = { deal: "D", lead: "L", contact: "C", company: "CO" };
+  const toDeal = (d: Record<string, string | null>): BitrixDeal => ({
+    id: String(d.ID),
+    title: (d.TITLE ?? "").trim() || `Negócio ${d.ID}`,
+    companyId: positive(d.COMPANY_ID),
+    ownerId: positive(d.ASSIGNED_BY_ID),
+    stage: d.STAGE_ID ?? null,
+    pipelineId: d.CATEGORY_ID === null || d.CATEGORY_ID === undefined ? null : String(d.CATEGORY_ID),
+    closed: d.CLOSED === "Y",
+    url: url("deal", String(d.ID)),
+  });
+
+  const ids = (list: string[]) => [...new Set(list.filter((x) => /^\d{1,12}$/.test(x)))];
+  const chunks = <T>(a: T[], n: number) =>
+    Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 
   return {
     call,
+
+    async listPipelines() {
+      const r = await call<{
+        categories?: { id: number | string; name: string; isDefault?: string | boolean }[];
+      }>("crm.category.list", { entityTypeId: 2 });
+      return (r?.categories ?? []).map((c) => ({
+        id: String(c.id),
+        name: c.name,
+        isDefault: c.isDefault === true || c.isDefault === "Y",
+      }));
+    },
+
+    async *listPipelineDeals(pipelineId) {
+      if (!/^\d{1,10}$/.test(pipelineId)) throw new CrmHttpError("Funil inválido", 400, false);
+      let start: number | undefined = 0;
+      while (start !== undefined) {
+        const page: { result: Record<string, string | null>[]; next?: number } = await request(
+          "crm.deal.list",
+          {
+            FILTER: { CATEGORY_ID: Number(pipelineId) },
+            SELECT: [
+              "ID",
+              "TITLE",
+              "COMPANY_ID",
+              "ASSIGNED_BY_ID",
+              "STAGE_ID",
+              "CATEGORY_ID",
+              "CLOSED",
+              "DATE_MODIFY",
+            ],
+            ORDER: { DATE_MODIFY: "DESC", ID: "DESC" },
+            start,
+          },
+        );
+        yield (page.result ?? []).map(toDeal);
+        start = typeof page.next === "number" && page.next > start ? page.next : undefined;
+      }
+    },
+
+    async getDeal(id) {
+      checkId(id);
+      try {
+        return toDeal(await call<Record<string, string | null>>("crm.deal.get", { id }));
+      } catch (e) {
+        if (e instanceof CrmHttpError && e.status === 404) return null;
+        throw e;
+      }
+    },
+
+    async getCompanies(list) {
+      const out = new Map<string, { id: string; name: string; url: string }>();
+      for (const part of chunks(ids(list), 50)) {
+        const rows = await call<{ ID: string; TITLE?: string | null }[]>("crm.company.list", {
+          filter: { "@ID": part.map(Number) },
+          select: ["ID", "TITLE"],
+        });
+        for (const c of rows ?? [])
+          out.set(String(c.ID), {
+            id: String(c.ID),
+            name: (c.TITLE ?? "").trim() || `Empresa ${c.ID}`,
+            url: url("company", String(c.ID)),
+          });
+      }
+      return out;
+    },
+
+    async getUsers(list) {
+      const out = new Map<string, { id: string; name: string; email: string | null }>();
+      for (const part of chunks(ids(list), 50)) {
+        try {
+          const rows = await call<{ ID: string; NAME?: string; LAST_NAME?: string; EMAIL?: string | null }[]>(
+            "user.get",
+            { filter: { ID: part.map(Number) }, select: ["ID", "NAME", "LAST_NAME", "EMAIL"] },
+          );
+          for (const u of rows ?? [])
+            out.set(String(u.ID), {
+              id: String(u.ID),
+              name: fullName(u) || `Usuário ${u.ID}`,
+              email: u.EMAIL?.trim().toLowerCase() || null,
+            });
+        } catch {
+          // Sem a permissão "user" no webhook: segue sem e-mail (responsável não é definido)
+        }
+      }
+      return out;
+    },
+
     async validateConnection() {
       const scopes = await call<string[]>("scope");
       if (!Array.isArray(scopes) || !scopes.includes("crm"))
@@ -365,6 +497,15 @@ export function createBitrixClient(
       return { externalTaskId: String(r.task.id) };
     },
   };
+}
+
+/** Cliente com leitura de funis a partir da credencial gravada (webhook de entrada). */
+export function bitrixPipelineReader(
+  secret: string,
+  portal: string,
+  o: BitrixOptions = {},
+): BitrixPipelineReader & CrmClient {
+  return createBitrixClient(parseBitrixWebhook(secret, portal), o);
 }
 
 export const bitrixFactory: CrmClientFactory = ({ externalAccountId, secret, authType }) => {
