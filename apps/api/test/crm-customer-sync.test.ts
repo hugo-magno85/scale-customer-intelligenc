@@ -107,7 +107,7 @@ beforeAll(async () => {
     await s.post("/platform/tenants", {
       name: "Outra",
       slug: "outra-sync",
-      admin: { name: "Ze", email: "ze@outra.com", password: "senha-ze-1234567" },
+      admin: { name: "Ze", email: "ze@outra.com", password: "senha-do-ze-segura" },
     })
   ).json().id;
   a = client(ctx, await login(ctx, "ana@pub.com", "senha-ana-123456"), tenant);
@@ -266,19 +266,19 @@ describe("carteira importada do Bitrix24", () => {
         payload: `event=ONCRMDEALUPDATE&data%5BFIELDS%5D%5BID%5D=999&auth%5Bdomain%5D=acme.bitrix24.com.br&auth%5Bapplication_token%5D=${token}${extra}`,
       });
     // Sem token cadastrado: recusado
-    expect((await send("abcdefabcdefabcdef1234")).statusCode).toBe(403);
+    expect((await send("tokenteste000000000000")).statusCode).toBe(403);
     expect(
-      (await a.put(`/crm/connections/${connId}/events-hook/token`, { token: "abcdefabcdefabcdef1234" }))
+      (await a.put(`/crm/connections/${connId}/events-hook/token`, { token: "tokenteste000000000000" }))
         .statusCode,
     ).toBe(204);
-    expect((await send("errado0000000000000000")).statusCode).toBe(403);
+    expect((await send("tokenerrado00000000000")).statusCode).toBe(403);
     // Evento de outro tipo é aceito e ignorado
     const ok = await ctx.app.inject({
       method: "POST",
       url: path,
       headers: { "content-type": "application/x-www-form-urlencoded" },
       payload:
-        "event=ONCRMCONTACTADD&data%5BFIELDS%5D%5BID%5D=1&auth%5Bapplication_token%5D=abcdefabcdefabcdef1234",
+        "event=ONCRMCONTACTADD&data%5BFIELDS%5D%5BID%5D=1&auth%5Bapplication_token%5D=tokenteste000000000000",
     });
     expect(ok.statusCode).toBe(200);
     expect(ok.json()).toEqual({ ok: true, ignored: true });
@@ -298,7 +298,7 @@ describe("carteira importada do Bitrix24", () => {
     expect(state.events.lastEventAt).not.toBeNull();
 
     // Outro tenant não enxerga a conexão nem os vínculos
-    const z = client(ctx, await login(ctx, "ze@outra.com", "senha-ze-1234567"), other);
+    const z = client(ctx, await login(ctx, "ze@outra.com", "senha-do-ze-segura"), other);
     expect((await z.get(`/crm/connections/${connId}/customer-sync`)).statusCode).toBe(404);
     expect((await z.post(`/crm/connections/${connId}/events-hook`)).statusCode).toBe(404);
     const leak = await owner<{ n: string }>("SELECT count(*) n FROM crm_customer_refs", [], other);
