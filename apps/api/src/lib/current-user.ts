@@ -1,5 +1,5 @@
 import { and, eq, roles, tenantMemberships, tenants, users, type Database } from "@sci/db";
-import { isPermission, type CurrentUser } from "@sci/contracts";
+import { isModule, isPermission, type CurrentUser } from "@sci/contracts";
 import { notFound } from "./errors.js";
 
 export async function loadCurrentUser(database: Database, userId: string): Promise<CurrentUser> {
@@ -14,6 +14,7 @@ export async function loadCurrentUser(database: Database, userId: string): Promi
         roleId: roles.id,
         roleName: roles.name,
         permissions: roles.permissions,
+        modules: tenants.modules,
       })
       .from(tenantMemberships)
       .innerJoin(tenants, eq(tenants.id, tenantMemberships.tenantId))
@@ -31,7 +32,11 @@ export async function loadCurrentUser(database: Database, userId: string): Promi
       email: u.email,
       name: u.name,
       isPlatformAdmin: u.isPlatformAdmin,
-      memberships: ms.map((m) => ({ ...m, permissions: m.permissions.filter(isPermission) })),
+      memberships: ms.map((m) => ({
+        ...m,
+        permissions: m.permissions.filter(isPermission),
+        modules: m.modules.filter(isModule),
+      })),
     };
   });
 }

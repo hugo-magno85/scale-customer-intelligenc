@@ -1,6 +1,6 @@
 "use client";
 
-import type { CurrentUser, MembershipSummary, Permission } from "@sci/contracts";
+import type { CurrentUser, MembershipSummary, Module, Permission } from "@sci/contracts";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, ApiError, getTenantId, setTenantId } from "./api";
@@ -9,6 +9,8 @@ interface SessionValue {
   user: CurrentUser;
   membership: MembershipSummary | null;
   can: (p: Permission) => boolean;
+  /** O tenant atual contratou o módulo? */
+  hasModule: (m: Module) => boolean;
   switchTenant: (id: string) => void;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -52,6 +54,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       user,
       membership,
       can: (p) => !!membership?.permissions.includes(p),
+      hasModule: (m) => !!membership?.modules.includes(m),
       switchTenant: (id) => {
         setTenantId(id);
         setTenant(id);

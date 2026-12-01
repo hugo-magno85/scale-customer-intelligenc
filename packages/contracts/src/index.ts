@@ -1,5 +1,6 @@
 export * from "./common.js";
 export * from "./permissions.js";
+export * from "./modules.js";
 export * from "./auth.js";
 export * from "./tenants.js";
 export * from "./customers.js";

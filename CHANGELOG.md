@@ -4,6 +4,19 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Não lançado]
 
+### Módulos contratados: Scale Assistant e Customer Health Hub
+
+- Cada tenant contrata o **Scale Assistant** (calls, extensão, playbooks e análise das reuniões), o
+  **Customer Health Hub** (dashboard, saúde, churn, expansão, tarefas e relatórios) ou os dois.
+  Carteira, integrações e configurações são comuns.
+- Migration `0011_tenant_modules`: coluna `tenants.modules` (tenants existentes ficam com os dois) e gatilho
+  que só deixa o superadmin alterar os módulos.
+- API bloqueia com 403 as rotas de um módulo não contratado, para todos os papéis; `/auth/me` informa os
+  módulos de cada tenant; nova rota `PATCH /v1/platform/tenants/:id/modules` com auditoria.
+- Superadmin escolhe os módulos ao criar o tenant e pode liberar ou retirar depois.
+- Nova tela inicial (`/app/inicio`) com os dois módulos separados, menu lateral por módulo com troca rápida
+  e tela de "módulo não contratado".
+
 ### Identidade visual da Academia Scale
 
 - Sistema (menos o dashboard executivo) segue o manual de marca:

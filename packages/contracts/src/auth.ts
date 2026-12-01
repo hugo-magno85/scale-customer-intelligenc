@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PERMISSIONS } from "./permissions.js";
 import { Uuid } from "./common.js";
+import { ModuleSchema } from "./modules.js";
 
 export const Email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 
@@ -17,6 +18,8 @@ export const MembershipSummary = z.object({
   roleId: Uuid,
   roleName: z.string(),
   permissions: z.array(z.enum(PERMISSIONS)),
+  /** Módulos contratados pelo tenant. */
+  modules: z.array(ModuleSchema),
 });
 export type MembershipSummary = z.infer<typeof MembershipSummary>;
 

@@ -303,13 +303,13 @@ function Audit() {
 }
 
 export default function SettingsPage() {
-  const { can } = useSession();
+  const { can, hasModule } = useSession();
   const [tab, setTab] = useState<Tab>("members");
   const roles = useApi<Role[]>("/roles");
   const tabs: { key: Tab; label: string; show: boolean }[] = [
     { key: "members", label: "Usuários", show: true },
     { key: "roles", label: "Papéis e permissões", show: true },
-    { key: "health", label: "Customer Health", show: can("analyses.read") },
+    { key: "health", label: "Customer Health", show: can("analyses.read") && hasModule("hub") },
     { key: "audit", label: "Auditoria", show: can("audit.read") },
   ];
   return (

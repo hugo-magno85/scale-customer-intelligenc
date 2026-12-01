@@ -88,7 +88,7 @@ export default function ConnectExtensionPage() {
           </p>
         )}
         {state === "error" && msg && <ErrorText>{msg}</ErrorText>}
-        <Link href="/app/dashboard" className="block text-sm text-ink-soft hover:text-ink">
+        <Link href="/app/inicio" className="block text-sm text-ink-soft hover:text-ink">
           Ir para a plataforma
         </Link>
       </Card>

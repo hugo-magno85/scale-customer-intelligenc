@@ -22,7 +22,7 @@ export default function LoginPage() {
         json: { email: form.get("email"), password: form.get("password") },
       });
       const next = new URLSearchParams(location.search).get("next");
-      router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/app/dashboard");
+      router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/app/inicio");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível entrar");
     } finally {

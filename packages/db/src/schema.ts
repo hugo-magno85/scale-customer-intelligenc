@@ -33,6 +33,12 @@ export const tenants = pgTable("tenants", {
     .notNull()
     .default("active"),
   settings: jsonb("settings").$type<Record<string, unknown>>().notNull().default({}),
+  /** Módulos contratados (0011): "assistant" (Scale Assistant) e/ou "hub" (Customer Health Hub). */
+  modules: text("modules")
+    .array()
+    .$type<("assistant" | "hub")[]>()
+    .notNull()
+    .default(sql`ARRAY['assistant', 'hub']::text[]`),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });

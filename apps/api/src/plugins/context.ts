@@ -1,5 +1,12 @@
 import { and, eq, roles, sql, tenantMemberships, tenants, type Database, type Tx } from "@sci/db";
-import { isPermission, type Permission } from "@sci/contracts";
+import {
+  isModule,
+  isPermission,
+  MODULE_INFO,
+  moduleForRoute,
+  type Module,
+  type Permission,
+} from "@sci/contracts";
 import { hashToken } from "@sci/security";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import fp from "fastify-plugin";
@@ -20,6 +27,8 @@ export interface TenantContext {
   tenantId: string;
   roleId: string;
   permissions: Set<Permission>;
+  /** Módulos contratados pelo tenant (Scale Assistant e/ou Customer Health Hub). */
+  modules: Set<Module>;
 }
 
 declare module "fastify" {
@@ -88,7 +97,11 @@ export const contextPlugin = fp(async (app: FastifyInstance) => {
     const userId = req.auth.userId;
     const rows = await app.database.withContext({ tenantId, userId }, (tx) =>
       tx
-        .select({ roleId: tenantMemberships.roleId, permissions: roles.permissions })
+        .select({
+          roleId: tenantMemberships.roleId,
+          permissions: roles.permissions,
+          modules: tenants.modules,
+        })
         .from(tenantMemberships)
         .innerJoin(roles, eq(roles.id, tenantMemberships.roleId))
         .innerJoin(tenants, eq(tenants.id, tenantMemberships.tenantId))
@@ -103,7 +116,16 @@ export const contextPlugin = fp(async (app: FastifyInstance) => {
     );
     const m = rows[0];
     if (!m) throw forbidden("Sem acesso a este tenant");
-    req.tenant = { tenantId, roleId: m.roleId, permissions: new Set(m.permissions.filter(isPermission)) };
+    req.tenant = {
+      tenantId,
+      roleId: m.roleId,
+      permissions: new Set(m.permissions.filter(isPermission)),
+      modules: new Set(m.modules.filter(isModule)),
+    };
+    // Rota de um módulo que o tenant não contratou: bloqueada para todos os papéis.
+    const needed = moduleForRoute(req.routeOptions.url);
+    if (needed && !req.tenant.modules.has(needed))
+      throw forbidden(`Módulo não contratado: ${MODULE_INFO[needed].label}`);
   });
 });
 

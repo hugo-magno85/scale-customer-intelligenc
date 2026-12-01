@@ -21,12 +21,13 @@ import { useApi } from "@/lib/use-api";
 
 export default function CustomerPage() {
   const { id } = useParams<{ id: string }>();
-  const { can } = useSession();
+  const { can, hasModule } = useSession();
   const { data: c, error } = useApi<Customer>(`/customers/${id}`);
   const contacts = useApi<Contact[]>(`/customers/${id}/contacts`);
-  const meetings = useApi<Meeting[]>(`/meetings?customerId=${id}&limit=100`);
+  // Reuniões são do Scale Assistant e a saúde é do Customer Health Hub: só busca o que foi contratado.
+  const meetings = useApi<Meeting[]>(hasModule("assistant") ? `/meetings?customerId=${id}&limit=100` : null);
   const health = useApi<{ current: HealthSnapshot | null; history: HealthSnapshot[] }>(
-    can("analyses.read") ? `/customers/${id}/health` : null,
+    can("analyses.read") && hasModule("hub") ? `/customers/${id}/health` : null,
   );
   const crmRefs = useApi<CustomerCrmRef[]>(`/customers/${id}/crm-refs`);
   const [err, setErr] = useState<string | null>(null);
@@ -203,7 +204,7 @@ export default function CustomerPage() {
           </form>
         </Card>
       )}
-      <h2 className="mb-3 mt-8 text-lg font-semibold">Linha do tempo</h2>
+      {hasModule("assistant") && <h2 className="mb-3 mt-8 text-lg font-semibold">Linha do tempo</h2>}
       {meetings.data?.length === 0 && (
         <Empty title="Sem reuniões registradas">
           As reuniões, análises e tarefas deste cliente aparecerão aqui em ordem cronológica.

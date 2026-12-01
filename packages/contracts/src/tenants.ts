@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Slug, Uuid } from "./common.js";
 import { Email, Password } from "./auth.js";
 import { PERMISSIONS, SYSTEM_ROLES } from "./permissions.js";
+import { ModuleList, ModuleSchema } from "./modules.js";
 
 export const TenantStatus = z.enum(["active", "suspended"]);
 
@@ -10,6 +11,8 @@ export const Tenant = z.object({
   name: z.string(),
   slug: z.string(),
   status: TenantStatus,
+  /** Módulos contratados: Scale Assistant e/ou Customer Health Hub. */
+  modules: z.array(ModuleSchema),
   createdAt: z.string(),
 });
 export type Tenant = z.infer<typeof Tenant>;
@@ -18,6 +21,8 @@ export type Tenant = z.infer<typeof Tenant>;
 export const CreateTenantRequest = z.object({
   name: z.string().trim().min(2).max(120),
   slug: Slug,
+  /** Padrão: os dois módulos. */
+  modules: ModuleList.default(["assistant", "hub"]),
   admin: z.object({
     name: z.string().trim().min(2).max(120),
     email: Email,
@@ -25,6 +30,10 @@ export const CreateTenantRequest = z.object({
   }),
 });
 export type CreateTenantRequest = z.infer<typeof CreateTenantRequest>;
+
+/** Troca dos módulos contratados (só superadmin). */
+export const UpdateTenantModulesRequest = z.object({ modules: ModuleList });
+export type UpdateTenantModulesRequest = z.infer<typeof UpdateTenantModulesRequest>;
 
 export const Role = z.object({
   id: Uuid,

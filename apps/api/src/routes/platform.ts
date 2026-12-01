@@ -1,10 +1,10 @@
-import { CreateTenantRequest, Tenant } from "@sci/contracts";
-import { desc, tenantMemberships, tenants } from "@sci/db";
+import { CreateTenantRequest, Tenant, UpdateTenantModulesRequest } from "@sci/contracts";
+import { desc, eq, tenantMemberships, tenants } from "@sci/db";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { audit } from "../lib/audit.js";
-import { conflict, pgCode } from "../lib/errors.js";
+import { conflict, notFound, pgCode } from "../lib/errors.js";
 import { createDefaultRoles, findOrCreateUser, switchTenant } from "../lib/tenant-setup.js";
 import { requirePlatformAdmin } from "../plugins/context.js";
 
@@ -13,6 +13,7 @@ const toTenant = (t: typeof tenants.$inferSelect) => ({
   name: t.name,
   slug: t.slug,
   status: t.status,
+  modules: t.modules,
   createdAt: t.createdAt,
 });
 
@@ -42,7 +43,10 @@ export async function platformRoutes(base: FastifyInstance) {
       const body = req.body;
       try {
         const tenant = await app.database.withContext(adminCtx(req.auth!.userId), async (tx) => {
-          const [t] = await tx.insert(tenants).values({ name: body.name, slug: body.slug }).returning();
+          const [t] = await tx
+            .insert(tenants)
+            .values({ name: body.name, slug: body.slug, modules: body.modules })
+            .returning();
           await switchTenant(tx, t!.id);
           const roleIds = await createDefaultRoles(tx, t!.id);
           const { userId, created } = await findOrCreateUser(tx, body.admin);
@@ -54,7 +58,7 @@ export async function platformRoutes(base: FastifyInstance) {
             action: "tenant.created",
             entityType: "tenant",
             entityId: t!.id,
-            metadata: { slug: body.slug, adminUserId: userId, adminCreated: created },
+            metadata: { slug: body.slug, modules: body.modules, adminUserId: userId, adminCreated: created },
           });
           return t!;
         });
@@ -64,5 +68,36 @@ export async function platformRoutes(base: FastifyInstance) {
         throw err;
       }
     },
+  );
+
+  app.patch(
+    "/platform/tenants/:id/modules",
+    {
+      schema: {
+        tags: ["platform"],
+        params: z.object({ id: z.uuid() }),
+        body: UpdateTenantModulesRequest,
+        response: { 200: Tenant },
+      },
+      preHandler: requirePlatformAdmin,
+    },
+    async (req) =>
+      app.database.withContext(adminCtx(req.auth!.userId), async (tx) => {
+        const [before] = await tx.select().from(tenants).where(eq(tenants.id, req.params.id));
+        if (!before) throw notFound("Tenant");
+        const [t] = await tx
+          .update(tenants)
+          .set({ modules: req.body.modules })
+          .where(eq(tenants.id, req.params.id))
+          .returning();
+        await audit(tx, req, {
+          tenantId: t!.id,
+          action: "tenant.modules.updated",
+          entityType: "tenant",
+          entityId: t!.id,
+          metadata: { before: before.modules, after: t!.modules },
+        });
+        return toTenant(t!);
+      }),
   );
 }
