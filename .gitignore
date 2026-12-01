@@ -16,3 +16,7 @@ infrastructure/compose/env/*
 *.key
 backups/
 *.bundle
+
+# Pacotes da extensão gerados localmente
+scale-assistant-*.zip
+ext-dl-*/
