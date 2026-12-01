@@ -75,7 +75,7 @@ export default function SkillPage() {
               <span className="mb-1 block font-medium">Tom das perguntas</span>
               <select
                 disabled={!editable}
-                className="w-full rounded-lg border border-line px-3 py-2"
+                className="w-full rounded-control border border-line px-3 py-2"
                 value={s.formality}
                 onChange={(e) =>
                   setS({ ...s, formality: e.target.value as TenantSkillSettings["formality"] })
@@ -93,7 +93,7 @@ export default function SkillPage() {
                 type="number"
                 min={10}
                 max={600}
-                className="w-full rounded-lg border border-line px-3 py-2"
+                className="w-full rounded-control border border-line px-3 py-2"
                 value={s.suggestionCooldownSeconds}
                 onChange={(e) => setS({ ...s, suggestionCooldownSeconds: Number(e.target.value) })}
               />
@@ -105,7 +105,7 @@ export default function SkillPage() {
                 type="number"
                 min={0}
                 max={3}
-                className="w-full rounded-lg border border-line px-3 py-2"
+                className="w-full rounded-control border border-line px-3 py-2"
                 value={s.maxAlternativeSuggestions}
                 onChange={(e) => setS({ ...s, maxAlternativeSuggestions: Number(e.target.value) })}
               />
@@ -133,7 +133,7 @@ export default function SkillPage() {
           <textarea
             disabled={!editable}
             rows={6}
-            className="w-full rounded-lg border border-line px-3 py-2 text-sm"
+            className="w-full rounded-control border border-line px-3 py-2 text-sm"
             value={s.additionalGuidelines.join("\n")}
             onChange={(e) =>
               setS({ ...s, additionalGuidelines: e.target.value.split("\n").filter((x) => x.trim()) })

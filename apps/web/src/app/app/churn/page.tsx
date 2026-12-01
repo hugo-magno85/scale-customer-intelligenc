@@ -35,7 +35,7 @@ export default function ChurnPage() {
         subtitle="Sinais de risco identificados nas reuniões, com evidência, recorrência e recomendação."
         actions={
           <select
-            className="rounded-lg border border-line bg-white px-3 py-2 text-sm"
+            className="rounded-control border border-line bg-white px-3 py-2 text-sm"
             value={status}
             onChange={(e) => setStatus(e.target.value as typeof status)}
             aria-label="Status"
@@ -103,7 +103,7 @@ export default function ChurnPage() {
               )}
               {can("action_plans.manage") && (
                 <select
-                  className="rounded-md border border-line px-2 py-1"
+                  className="rounded-control border border-line px-2 py-1"
                   value={c.status}
                   onChange={(e) => void update(c.id, e.target.value)}
                   aria-label="Status do sinal"

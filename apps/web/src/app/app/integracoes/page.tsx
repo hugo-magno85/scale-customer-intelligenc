@@ -120,7 +120,7 @@ export default function IntegrationsPage() {
             />
             <label className="block text-sm">
               <span className="mb-1 block font-medium">Tipo de acesso</span>
-              <select name="authType" className="w-full rounded-lg border border-line px-3 py-2">
+              <select name="authType" className="w-full rounded-control border border-line px-3 py-2">
                 {p.authTypes.map((t) => (
                   <option key={t} value={t}>
                     {t === "oauth"
@@ -193,7 +193,7 @@ export default function IntegrationsPage() {
                 {c.lastError ? ` · ${c.lastError}` : ""}
               </div>
               {can("integrations.manage") && (c.provider === "bitrix24" || c.provider === "pipedrive") && (
-                <div className="mt-3 rounded-lg border border-line bg-canvas/60 p-3 text-sm">
+                <div className="mt-3 rounded-control border border-line bg-canvas/60 p-3 text-sm">
                   <label className="flex items-center gap-2 font-medium">
                     <input
                       type="checkbox"

@@ -1,22 +1,145 @@
 @import "tailwindcss";
 
 @theme {
+  /* Academia Scale (manual de marca): papel, tinta preta, linhas finas, azul e verde da logo */
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --color-ink: #0f1729;
-  --color-ink-soft: #475569;
-  --color-line: #e5e8ef;
-  --color-canvas: #eef1f8;
-  --color-brand: #3b4cf5;
-  --color-brand-soft: #eef0ff;
-  --color-healthy: #12a150;
-  --color-attention: #d98a06;
-  --color-risk: #d6334a;
+  --font-display: "Inter Tight", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --color-ink: #111111;
+  --color-body: #3d3d3d;
+  --color-ink-soft: #5c5c5c;
+  --color-line: #d9d7d0;
+  --color-track: #eceae4;
+  --color-canvas: #f5f4f0;
+  --color-night: #0b0b0b;
+  --color-night-text: #b9b7b0;
+  --color-brand: #2b47ff;
+  --color-brand-soft: #eceae4;
+  --color-action: #111111;
+  --color-logo-green: #00bf63;
+  --color-green-dark: #04140b;
+  --color-healthy: #007a40;
+  --color-attention: #2b47ff;
+  --color-risk: #d9481c;
+  --radius-card: 4px;
+  --radius-control: 4px;
+  --radius-tag: 2px;
+  --shadow-card: none;
   /* BI executivo */
   --color-bi-blue: #2563eb;
   --color-bi-green: #16b978;
   --color-bi-orange: #f59e0b;
   --color-bi-red: #e5485d;
   --color-bi-gray: #94a3b8;
+}
+
+/*
+ * Dashboard executivo: mantém o visual aprovado (claro e vibrante). As mesmas classes do sistema
+ * leem estas variáveis, então dentro dele tudo volta à paleta anterior.
+ */
+.theme-dashboard {
+  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #0f1729;
+  --color-body: #0f1729;
+  --color-ink-soft: #475569;
+  --color-line: #e5e8ef;
+  --color-track: #e5e8ef;
+  --color-canvas: #eef1f8;
+  --color-brand: #3b4cf5;
+  --color-brand-soft: #eef0ff;
+  --color-action: #3b4cf5;
+  --color-healthy: #12a150;
+  --color-attention: #d98a06;
+  --color-risk: #d6334a;
+  --radius-card: 1rem;
+  --radius-control: 0.5rem;
+  --radius-tag: 9999px;
+  --shadow-card: 0 1px 2px rgba(15, 23, 41, 0.04);
+  background: var(--color-canvas);
+}
+
+/* Badges de status (manual: 11px, caixa alta, raio 2px, preenchimento sólido) */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radius-tag);
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.badge-healthy {
+  background: var(--color-logo-green);
+  color: var(--color-green-dark);
+}
+.badge-attention {
+  background: var(--color-brand);
+  color: #fff;
+}
+.badge-risk {
+  background: var(--color-risk);
+  color: #fff;
+}
+.badge-neutral {
+  border: 1px solid var(--color-ink);
+  color: var(--color-ink);
+}
+.theme-dashboard .badge {
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.theme-dashboard .badge-healthy {
+  background: color-mix(in oklab, var(--color-healthy) 10%, transparent);
+  color: var(--color-healthy);
+}
+.theme-dashboard .badge-attention {
+  background: color-mix(in oklab, var(--color-attention) 10%, transparent);
+  color: var(--color-attention);
+}
+.theme-dashboard .badge-risk {
+  background: color-mix(in oklab, var(--color-risk) 10%, transparent);
+  color: var(--color-risk);
+}
+.theme-dashboard .badge-risk.badge-strong {
+  background: var(--color-risk);
+  color: #fff;
+}
+.theme-dashboard .badge-neutral {
+  border-color: var(--color-line);
+  background: var(--color-canvas);
+  color: var(--color-ink-soft);
+}
+
+/* Palavra de destaque: Instrument Serif itálico com o gradiente da logo (só em títulos grandes) */
+.destaque {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  background: linear-gradient(90deg, #2b47ff 0%, #00bf63 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  -webkit-box-decoration-break: slice;
+  box-decoration-break: slice;
+}
+.logo-gradient {
+  background: linear-gradient(90deg, #2b47ff 0%, #00bf63 100%);
+}
+.logo-gradient-v {
+  background: linear-gradient(180deg, #2b47ff 0%, #00bf63 100%);
+}
+
+/* Foco: anel 2px azul da logo em todo controle */
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 1px;
 }
 
 @keyframes bi-rise {
@@ -41,4 +164,10 @@
 body {
   background: var(--color-canvas);
   color: var(--color-ink);
+}
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
 }

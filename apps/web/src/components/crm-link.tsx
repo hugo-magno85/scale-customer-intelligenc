@@ -95,7 +95,7 @@ export function CrmLinkPanel({ meetingId, canEdit }: { meetingId: string; canEdi
         <div className="grid gap-2 sm:grid-cols-[auto_auto_1fr_auto]">
           <select
             aria-label="CRM"
-            className="rounded-lg border border-line px-2.5 py-2 text-sm"
+            className="rounded-control border border-line px-2.5 py-2 text-sm"
             value={provider}
             onChange={(e) => setProvider(e.target.value as CrmProviderKey)}
           >
@@ -107,7 +107,7 @@ export function CrmLinkPanel({ meetingId, canEdit }: { meetingId: string; canEdi
           </select>
           <select
             aria-label="Tipo de registro"
-            className="rounded-lg border border-line px-2.5 py-2 text-sm"
+            className="rounded-control border border-line px-2.5 py-2 text-sm"
             value={entity}
             onChange={(e) => setEntity(e.target.value as CrmEntityType)}
           >
@@ -119,7 +119,7 @@ export function CrmLinkPanel({ meetingId, canEdit }: { meetingId: string; canEdi
           </select>
           <input
             aria-label="URL ou ID do registro"
-            className="rounded-lg border border-line px-3 py-2 text-sm"
+            className="rounded-control border border-line px-3 py-2 text-sm"
             placeholder="Cole a URL completa do Deal/Card ou o ID"
             value={ref}
             onChange={(e) => setRef(e.target.value)}
@@ -179,7 +179,7 @@ function PublishStatus({ meetingId }: { meetingId: string }) {
     await syncs.reload();
   }
   return (
-    <div className="mt-2 rounded-lg border border-line bg-canvas/60 p-2.5 text-xs">
+    <div className="mt-2 rounded-control border border-line bg-canvas/60 p-2.5 text-xs">
       {last ? (
         <>
           <div

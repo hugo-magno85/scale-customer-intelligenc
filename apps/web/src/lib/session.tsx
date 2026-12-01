@@ -73,7 +73,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           <>
             <p className="max-w-md text-risk">{loadError}</p>
             <button
-              className="rounded-lg border border-line bg-white px-3 py-2 text-ink"
+              className="rounded-control border border-line bg-white px-3 py-2 text-ink"
               onClick={() => {
                 setLoadError(null);
                 void refresh();

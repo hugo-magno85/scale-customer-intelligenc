@@ -77,7 +77,7 @@ function Members({ roles }: { roles: Role[] }) {
                     disabled={!can("users.manage")}
                     value={m.roleId}
                     onChange={(e) => void update(m.userId, { roleId: e.target.value })}
-                    className="rounded-md border border-line px-2 py-1"
+                    className="rounded-control border border-line px-2 py-1"
                   >
                     {roles.map((r) => (
                       <option key={r.id} value={r.id}>
@@ -91,7 +91,7 @@ function Members({ roles }: { roles: Role[] }) {
                     disabled={!can("users.manage")}
                     value={m.status}
                     onChange={(e) => void update(m.userId, { status: e.target.value })}
-                    className="rounded-md border border-line px-2 py-1"
+                    className="rounded-control border border-line px-2 py-1"
                   >
                     <option value="active">Ativo</option>
                     <option value="disabled">Desativado</option>
@@ -111,7 +111,7 @@ function Members({ roles }: { roles: Role[] }) {
             <Input label="Senha inicial (se for novo)" name="password" type="password" minLength={12} />
             <label className="block text-sm">
               <span className="mb-1 block font-medium">Papel</span>
-              <select name="roleId" className="w-full rounded-lg border border-line px-3 py-2">
+              <select name="roleId" className="w-full rounded-control border border-line px-3 py-2">
                 {roles.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.name}
@@ -325,7 +325,7 @@ export default function SettingsPage() {
             <button
               key={t.key}
               onClick={() => setTab(t.key)}
-              className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === t.key ? "border-brand font-medium text-brand" : "border-transparent text-ink-soft"}`}
+              className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === t.key ? "border-ink font-medium text-ink" : "border-transparent text-ink-soft"}`}
             >
               {t.label}
             </button>

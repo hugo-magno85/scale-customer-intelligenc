@@ -77,7 +77,7 @@ export default function CarteiraPage() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Buscar por nome"
-          className="w-full rounded-lg border border-line bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-brand"
+          className="w-full rounded-control border border-line bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-brand"
         />
       </div>
       {error && <ErrorText>{error}</ErrorText>}

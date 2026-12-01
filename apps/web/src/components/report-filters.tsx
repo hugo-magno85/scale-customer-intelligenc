@@ -19,7 +19,7 @@ export function toQuery(f: ReportFilters & { days?: number }): string {
   return p.toString();
 }
 
-const sel = "rounded-lg border border-line bg-white px-2.5 py-2 text-sm";
+const sel = "rounded-control border border-line bg-white px-2.5 py-2 text-sm";
 
 /** Filtros em uma única linha, acima dos gráficos. */
 export function ReportFilterBar({

@@ -52,7 +52,7 @@ export function CrmPortfolioSync({ conn, onChange }: { conn: CrmConnection; onCh
   const s = state.data;
   const last = s?.lastSync;
   return (
-    <div className="mt-3 rounded-lg border border-line bg-canvas/60 p-3 text-sm">
+    <div className="mt-3 rounded-control border border-line bg-canvas/60 p-3 text-sm">
       <div className="font-medium">Carteira do funil</div>
       <p className="mt-1 text-ink-soft">
         As empresas dos negócios do funil viram clientes da plataforma. As reuniões desses clientes já ficam
@@ -63,7 +63,7 @@ export function CrmPortfolioSync({ conn, onChange }: { conn: CrmConnection; onCh
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {pipelines ? (
           <select
-            className="h-9 rounded-lg border border-line bg-white px-2.5"
+            className="h-9 rounded-control border border-line bg-white px-2.5"
             aria-label="Funil"
             value={conn.settings.syncPipelineId ?? ""}
             onChange={async (e) => {

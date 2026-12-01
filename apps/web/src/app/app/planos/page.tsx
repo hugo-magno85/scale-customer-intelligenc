@@ -54,7 +54,7 @@ export default function PlansPage() {
         subtitle="Tarefas geradas pelas análises das reuniões, com evidência e recomendação."
         actions={
           <select
-            className="rounded-lg border border-line bg-white px-3 py-2 text-sm"
+            className="rounded-control border border-line bg-white px-3 py-2 text-sm"
             value={filter}
             onChange={(e) => setFilter(e.target.value as TaskStatus | "")}
             aria-label="Filtrar status"
@@ -81,7 +81,7 @@ export default function PlansPage() {
               <select
                 name="priority"
                 defaultValue="medium"
-                className="w-full rounded-lg border border-line px-3 py-2"
+                className="w-full rounded-control border border-line px-3 py-2"
               >
                 <option value="high">Alta</option>
                 <option value="medium">Média</option>
@@ -136,7 +136,7 @@ export default function PlansPage() {
                   <td className="px-5 py-3">
                     {can("action_plans.manage") ? (
                       <select
-                        className="rounded-md border border-line px-2 py-1"
+                        className="rounded-control border border-line px-2 py-1"
                         value={t.status === "overdue" ? "pending" : t.status}
                         onChange={(e) => void setStatus(t.id, e.target.value)}
                         aria-label="Status da tarefa"

@@ -67,7 +67,7 @@ export default function PlaybooksPage() {
               <span className="mb-1 block font-medium">Tipo de reunião</span>
               <select
                 name="meetingType"
-                className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm"
+                className="w-full rounded-control border border-line bg-white px-3 py-2 text-sm"
               >
                 {MEETING_TYPES.map((m) => (
                   <option key={m} value={m}>

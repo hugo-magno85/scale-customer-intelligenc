@@ -32,22 +32,29 @@ export default function LoginPage() {
 
   return (
     <main className="grid min-h-screen lg:grid-cols-2">
-      <section className="hidden flex-col justify-between bg-ink p-12 text-white lg:flex">
-        <div className="text-sm font-semibold tracking-wide text-white/70">ACADEMIA SCALE</div>
+      <section className="relative hidden flex-col justify-between bg-night p-12 text-canvas lg:flex">
+        <span className="logo-gradient-v absolute inset-y-0 left-0 w-[6px]" aria-hidden />
+        <div className="font-display text-xl font-medium tracking-[-0.02em]">
+          Academia <span className="destaque !font-display !not-italic font-semibold">Scale</span>
+        </div>
         <div>
-          <h1 className="text-4xl font-semibold leading-tight">Scale Customer Intelligence</h1>
-          <p className="mt-4 max-w-md text-lg text-white/70">
-            Transforme cada conversa em inteligência para proteger a receita.
+          <div className="text-xs font-medium uppercase tracking-[0.18em] text-night-text">
+            Retenção · Churn · Expansão de receita
+          </div>
+          <h1 className="mt-4 font-display text-5xl font-medium leading-[1.05] tracking-[-0.035em]">
+            Cada conversa vira <span className="destaque">inteligência.</span>
+          </h1>
+          <p className="mt-5 max-w-md text-lg leading-relaxed text-night-text">
+            Scale Customer Intelligence. Transforme cada reunião em diagnóstico e cada diagnóstico em ação
+            para proteger a receita.
           </p>
         </div>
-        <p className="text-xs text-white/50">
-          Cada reunião gera inteligência. Cada diagnóstico orienta uma ação.
-        </p>
+        <p className="text-xs text-night-text">www.academiascale.com.br</p>
       </section>
       <section className="flex items-center justify-center p-6">
         <form onSubmit={onSubmit} className="w-full max-w-sm space-y-4">
           <div>
-            <h2 className="text-2xl font-semibold">Entrar</h2>
+            <h2 className="font-display text-[28px] font-medium tracking-[-0.025em]">Entrar</h2>
             <p className="mt-1 text-sm text-ink-soft">Acesse a sua carteira e as análises das reuniões.</p>
           </div>
           {error && <ErrorText>{error}</ErrorText>}

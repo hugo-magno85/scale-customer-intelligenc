@@ -91,7 +91,7 @@ export function TrendLine({
       </svg>
       {h && (
         <div
-          className="pointer-events-none absolute top-0 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs shadow-sm"
+          className="pointer-events-none absolute top-0 rounded-control border border-line bg-white px-2.5 py-1.5 text-xs"
           style={{ left: `${(x(hover!) / W) * 100}%`, transform: "translateX(-50%)" }}
         >
           <div className="font-semibold tabular-nums">{h.y === null ? "sem dados" : h.y}</div>
@@ -153,7 +153,7 @@ export function WeeklyBars({ points, label }: { points: { x: string; y: number }
       </svg>
       {hover !== null && (
         <div
-          className="pointer-events-none absolute top-0 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs shadow-sm"
+          className="pointer-events-none absolute top-0 rounded-control border border-line bg-white px-2.5 py-1.5 text-xs"
           style={{ left: `${((pad.l + (hover + 0.5) * bw) / W) * 100}%`, transform: "translateX(-50%)" }}
         >
           <div className="font-semibold tabular-nums">{points[hover]!.y}</div>

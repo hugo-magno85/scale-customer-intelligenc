@@ -6,9 +6,9 @@ import { AlertOctagon, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useState } from "react";
 
 const CLASS: Record<HealthClass, { label: string; cls: string; Icon: typeof CheckCircle2 }> = {
-  healthy: { label: "Saudável", cls: "bg-healthy/10 text-healthy", Icon: CheckCircle2 },
-  attention: { label: "Atenção", cls: "bg-attention/10 text-attention", Icon: AlertTriangle },
-  high_risk: { label: "Risco alto", cls: "bg-risk/10 text-risk", Icon: AlertOctagon },
+  healthy: { label: "Saudável", cls: "badge-healthy", Icon: CheckCircle2 },
+  attention: { label: "Atenção", cls: "badge-attention", Icon: AlertTriangle },
+  high_risk: { label: "Risco alto", cls: "badge-risk", Icon: AlertOctagon },
 };
 
 /** Status sempre com ícone + texto (nunca só cor). */
@@ -16,23 +16,21 @@ export function HealthBadge({ value }: { value: HealthClass | null }) {
   if (!value) return <span className="text-xs text-ink-soft">Sem dados suficientes</span>;
   const c = CLASS[value];
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${c.cls}`}>
+    <span className={`badge ${c.cls}`}>
       <c.Icon size={12} aria-hidden /> {c.label}
     </span>
   );
 }
 
 const SEV: Record<string, { label: string; cls: string }> = {
-  critical: { label: "Crítico", cls: "bg-risk text-white" },
-  high: { label: "Alto", cls: "bg-risk/10 text-risk" },
-  medium: { label: "Médio", cls: "bg-attention/10 text-attention" },
-  low: { label: "Baixo", cls: "bg-canvas text-ink-soft border border-line" },
+  critical: { label: "Crítico", cls: "badge-risk badge-strong" },
+  high: { label: "Alto", cls: "badge-risk" },
+  medium: { label: "Médio", cls: "badge-attention" },
+  low: { label: "Baixo", cls: "badge-neutral" },
 };
 export function SeverityBadge({ value }: { value: string }) {
   const s = SEV[value] ?? SEV.low!;
-  return (
-    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${s.cls}`}>{s.label}</span>
-  );
+  return <span className={`badge ${s.cls}`}>{s.label}</span>;
 }
 
 /** Barra de nota 0–100 (magnitude, um único tom) com valor em texto. */
@@ -40,8 +38,8 @@ export function ScoreBar({ score }: { score: number | null }) {
   if (score === null) return <span className="text-xs text-ink-soft">Sem evidência</span>;
   return (
     <div className="flex items-center gap-2">
-      <div className="h-1.5 w-28 overflow-hidden rounded-full bg-line" aria-hidden>
-        <div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(2, score)}%` }} />
+      <div className="h-1.5 w-28 overflow-hidden rounded-tag bg-track" aria-hidden>
+        <div className="h-full rounded-tag bg-ink" style={{ width: `${Math.max(2, score)}%` }} />
       </div>
       <span className="w-8 text-right text-sm tabular-nums">{Math.round(score)}</span>
     </div>
@@ -165,7 +163,7 @@ export function HealthLine({ points }: { points: { date: string; score: number }
       </svg>
       {h && (
         <div
-          className="pointer-events-none absolute top-0 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs shadow-sm"
+          className="pointer-events-none absolute top-0 rounded-control border border-line bg-white px-2.5 py-1.5 text-xs"
           style={{ left: `${(x(hover!) / W) * 100}%`, transform: "translateX(-50%)" }}
         >
           <div className="font-semibold tabular-nums">{Math.round(h.score)}</div>

@@ -20,7 +20,7 @@ import { useApi } from "@/lib/use-api";
 
 type Q = PlaybookStructure["questions"][number];
 const field =
-  "w-full rounded-md border border-line bg-white px-2.5 py-1.5 text-sm outline-none focus:border-brand";
+  "w-full rounded-control border border-line bg-white px-2.5 py-1.5 text-sm outline-none focus:border-brand";
 
 function Lines({
   label,
@@ -69,7 +69,7 @@ function QuestionEditor({
   disabled: boolean;
 }) {
   return (
-    <div className="rounded-xl border border-line p-4">
+    <div className="rounded-card border border-line p-4">
       <div className="flex gap-2">
         <input
           disabled={disabled}
@@ -339,7 +339,10 @@ export default function VersionPage() {
             <h2 className="mb-3 text-lg font-semibold">Etapas ({s.stages.length})</h2>
             <div className="space-y-2">
               {s.stages.map((st, i) => (
-                <div key={i} className="grid gap-2 rounded-xl border border-line bg-white p-3 md:grid-cols-3">
+                <div
+                  key={i}
+                  className="grid gap-2 rounded-card border border-line bg-white p-3 md:grid-cols-3"
+                >
                   <input
                     disabled={!editable}
                     className={field}
@@ -434,7 +437,7 @@ export default function VersionPage() {
               <h2 className="mb-3 text-lg font-semibold">Critérios ({s.criteria.length})</h2>
               <div className="space-y-2">
                 {s.criteria.map((c, i) => (
-                  <div key={c.key} className="rounded-xl border border-line bg-white p-3">
+                  <div key={c.key} className="rounded-card border border-line bg-white p-3">
                     <input
                       disabled={!editable}
                       className={`${field} font-medium`}
@@ -529,7 +532,7 @@ export default function VersionPage() {
               <h2 className="mb-3 text-lg font-semibold">Gatilhos e regras ({s.triggers.length})</h2>
               <div className="space-y-2">
                 {s.triggers.map((t, i) => (
-                  <div key={t.key} className="rounded-xl border border-line bg-white p-3">
+                  <div key={t.key} className="rounded-card border border-line bg-white p-3">
                     <input
                       disabled={!editable}
                       className={field}

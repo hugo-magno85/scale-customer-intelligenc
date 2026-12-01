@@ -77,7 +77,7 @@ export default function MeetingPage() {
           <div className="text-xs uppercase tracking-wide text-ink-soft">Cliente</div>
           {can("meetings.capture") && customers.data ? (
             <select
-              className="mt-2 w-full rounded-lg border border-line px-3 py-2 text-sm"
+              className="mt-2 w-full rounded-control border border-line px-3 py-2 text-sm"
               value={d.customerId ?? ""}
               onChange={(e) => void link(e.target.value)}
             >

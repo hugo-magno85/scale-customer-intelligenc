@@ -14,14 +14,18 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen">
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-line bg-white md:flex">
         <div className="px-5 py-5">
-          <div className="text-[11px] font-semibold tracking-[0.14em] text-ink-soft">ACADEMIA SCALE</div>
-          <div className="text-base font-semibold">Customer Intelligence</div>
+          <div className="font-display text-[19px] font-medium leading-none tracking-[-0.02em]">
+            Academia <span className="destaque !font-display !not-italic font-semibold">Scale</span>
+          </div>
+          <div className="mt-1.5 text-[11px] font-medium uppercase tracking-[0.18em] text-ink-soft">
+            Customer Intelligence
+          </div>
         </div>
         {user.memberships.length > 0 && (
           <div className="px-4 pb-3">
             <select
               aria-label="Tenant"
-              className="w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-sm"
+              className="w-full rounded-control border border-line bg-canvas px-2.5 py-2 text-sm"
               value={membership?.tenantId ?? ""}
               onChange={(e) => switchTenant(e.target.value)}
             >
@@ -40,12 +44,16 @@ function Shell({ children }: { children: React.ReactNode }) {
               <Link
                 key={n.href}
                 href={n.href}
-                className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition ${
-                  active
-                    ? "bg-brand-soft font-medium text-brand"
-                    : "text-ink-soft hover:bg-canvas hover:text-ink"
+                className={`relative flex items-center gap-2.5 rounded-control px-2.5 py-2 text-sm transition ${
+                  active ? "bg-track font-medium text-ink" : "text-ink-soft hover:bg-canvas hover:text-ink"
                 }`}
               >
+                {active && (
+                  <span
+                    className="logo-gradient-v absolute inset-y-1.5 left-0 w-[3px] rounded-tag"
+                    aria-hidden
+                  />
+                )}
                 <n.icon size={16} />
                 {n.label}
               </Link>
@@ -54,7 +62,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           {user.isPlatformAdmin && (
             <Link
               href="/platform"
-              className="mt-3 flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-ink-soft hover:bg-canvas"
+              className="mt-3 flex items-center gap-2.5 rounded-control px-2.5 py-2 text-sm text-ink-soft hover:bg-canvas"
             >
               <Shield size={16} /> Superadmin
             </Link>
@@ -71,11 +79,15 @@ function Shell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-4 py-6 md:px-10 md:py-8">
+      <main
+        className={`min-w-0 flex-1 px-4 py-6 md:px-10 md:py-8 ${
+          pathname.startsWith("/app/dashboard") ? "theme-dashboard" : ""
+        }`}
+      >
         <div className="mb-5 flex gap-2 md:hidden">
           <select
             aria-label="Módulo"
-            className="min-w-0 flex-1 rounded-lg border border-line bg-white px-2.5 py-2 text-sm"
+            className="min-w-0 flex-1 rounded-control border border-line bg-white px-2.5 py-2 text-sm"
             value={NAV.find((n) => pathname.startsWith(n.href))?.href ?? ""}
             onChange={(e) => router.push(e.target.value)}
           >
@@ -88,7 +100,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           <button
             onClick={() => void logout()}
             aria-label="Sair"
-            className="rounded-lg border border-line bg-white px-3"
+            className="rounded-control border border-line bg-white px-3"
           >
             <LogOut size={15} />
           </button>

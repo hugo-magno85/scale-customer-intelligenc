@@ -42,7 +42,7 @@ export default function ExpansionPage() {
               </div>
               {can("action_plans.manage") ? (
                 <select
-                  className="rounded-md border border-line px-2 py-1 text-sm"
+                  className="rounded-control border border-line px-2 py-1 text-sm"
                   value={o.status}
                   onChange={(e) => void patch(o.id, { status: e.target.value })}
                   aria-label="Status"

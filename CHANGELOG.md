@@ -4,6 +4,17 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Não lançado]
 
+### Identidade visual da Academia Scale
+
+- Sistema (menos o dashboard executivo) segue o manual de marca:
+  - fundo papel, tinta preta, linhas finas;
+  - botões pretos e cards sem sombra com raio de 4px;
+  - títulos em Inter Tight;
+  - badges de status sólidos (Saudável verde, Atenção azul, Risco laranja);
+  - gradiente azul→verde da logo só no wordmark, no menu ativo e na palavra de destaque do login.
+- Extensão Scale Assistant com os temas Papel e Noite.
+- O dashboard executivo mantém o visual claro e vibrante aprovado.
+
 ### Carteira do funil (Bitrix24)
 
 - Importa as empresas dos negócios de um funil escolhido como clientes:
