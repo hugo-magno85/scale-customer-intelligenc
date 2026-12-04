@@ -12,7 +12,18 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import type { Board, Customer, Deal, Pipeline, PipelineStage, TenantMember } from "@sci/contracts";
-import { Building2, CalendarClock, Plus, RefreshCw, Settings2, X } from "lucide-react";
+import {
+  Building2,
+  CalendarClock,
+  Minus,
+  Phone,
+  Plus,
+  RefreshCw,
+  Settings2,
+  TrendingDown,
+  TrendingUp,
+  X,
+} from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { DealDrawer } from "@/components/deal-drawer";
@@ -542,6 +553,7 @@ function CardView({
           </p>
         )}
       </div>
+      <CallScore deal={deal} color={tone.bar} />
       <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-black/5 pt-2 text-[11.5px]">
         <span className="flex min-w-0 items-center gap-1.5 text-ink-soft">
           <span
@@ -552,11 +564,71 @@ function CardView({
           </span>
           <span className="truncate">{deal.ownerName ?? "Sem responsável"}</span>
         </span>
-        <span className="shrink-0 font-semibold" style={{ color: tone.bar }}>
-          {tone.label}
+        <span className="shrink-0 text-ink-soft" title={tone.label}>
+          {deal.customerLastCallAt ? (
+            <>
+              <Phone size={10} className="mr-1 inline" aria-hidden />
+              {deal.customerCalls} ·{" "}
+              {new Date(deal.customerLastCallAt).toLocaleDateString("pt-BR", {
+                day: "2-digit",
+                month: "2-digit",
+              })}
+            </>
+          ) : (
+            <span className="font-semibold" style={{ color: tone.bar }}>
+              {tone.label}
+            </span>
+          )}
         </span>
       </div>
     </article>
+  );
+}
+
+/** Nota das calls do cliente (Customer Health 0–10 da última análise), tendência e última call. */
+function CallScore({ deal, color }: { deal: Deal; color: string }) {
+  const ten = (v: number) => (Math.round(v) / 10).toLocaleString("pt-BR", { minimumFractionDigits: 1 });
+  if (deal.customerScore == null)
+    return (
+      <div className="mt-2.5 rounded-lg border border-dashed border-black/10 bg-white/50 px-2 py-1.5 text-[11.5px] text-ink-soft">
+        {deal.customerCalls ? `${deal.customerCalls} call(s) sem nota` : "Nenhuma call analisada ainda"}
+      </div>
+    );
+  const diff = deal.customerScorePrev == null ? 0 : deal.customerScore - deal.customerScorePrev;
+  const Trend = diff >= 5 ? TrendingUp : diff <= -5 ? TrendingDown : Minus;
+  const trendText = diff >= 5 ? "subiu" : diff <= -5 ? "caiu" : "estável";
+  return (
+    <div className="mt-2.5 flex items-center gap-2 rounded-lg bg-white/70 px-2 py-1.5">
+      <div
+        className="flex items-baseline gap-0.5 tabular-nums"
+        style={{ color }}
+        title="Customer Health da última call analisada"
+      >
+        <span className="text-[17px] font-bold leading-none">{ten(deal.customerScore)}</span>
+        <span className="text-[10px] font-semibold">/10</span>
+      </div>
+      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/5" aria-hidden>
+        <div className="h-full rounded-full" style={{ width: `${deal.customerScore}%`, background: color }} />
+      </div>
+      <span
+        className="flex items-center gap-0.5 text-[10.5px] font-medium text-ink-soft"
+        title={
+          deal.customerScorePrev == null
+            ? "Primeira call analisada"
+            : `Call anterior: ${ten(deal.customerScorePrev)}`
+        }
+      >
+        <Trend
+          size={12}
+          aria-hidden
+          style={{ color: diff <= -5 ? "#E5324F" : diff >= 5 ? "#00A957" : undefined }}
+        />
+        {deal.customerScorePrev == null ? "1ª call" : trendText}
+      </span>
+      <span className="sr-only">
+        Nota {ten(deal.customerScore)} de 10, {trendText}, {deal.customerCalls} calls analisadas
+      </span>
+    </div>
   );
 }
 

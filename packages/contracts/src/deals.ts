@@ -70,6 +70,12 @@ export const Deal = z.object({
   customerName: z.string(),
   /** Saúde mais recente do cliente (null quando ainda não há análise). */
   customerHealth: HealthClass.nullable(),
+  /** Nota de saúde (0–100) da última análise de call do cliente e a anterior, para a tendência. */
+  customerScore: z.number().min(0).max(100).nullable(),
+  customerScorePrev: z.number().min(0).max(100).nullable(),
+  /** Calls analisadas do cliente e a data da última. */
+  customerCalls: z.number().int().min(0),
+  customerLastCallAt: z.string().datetime().nullable(),
   title: z.string(),
   ownerUserId: Uuid.nullable(),
   ownerName: z.string().nullable(),

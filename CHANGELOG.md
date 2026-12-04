@@ -20,6 +20,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
   - Banco: migration 0013 (origem do funil, da etapa e do negócio no CRM).
 - Visual do funil igual ao dashboard (claro e vibrante): resumo no topo (em andamento, ganhos, clientes em risco), colunas com cor da etapa e total em R$, e cards em gradiente suave pela saúde do cliente (verde saudável, amarelo atenção, vermelho em risco).
 - Cores das etapas alinhadas às da saúde do cliente: ganho e etapas de expansão/oportunidade em verde, atenção em amarelo, risco/cancelamento e perdido em vermelho, demais em azul (cor escolhida à mão em "Etapas" continua valendo). Card de cliente ainda sem análise acompanha a cor da etapa.
+- Nota das calls no card: Customer Health 0–10 da última call analisada do cliente, barra, tendência em relação à call anterior e número de calls.
+- Ficha do negócio no formato desenhado no Scale OS (painel largo): cabeçalho com empresa, etapa, valor, responsável e progresso no funil; à esquerda a saúde do cliente (nota, anterior, indicadores) e os dados do negócio; à direita as abas Visão geral, Tarefas (criar e concluir), Calls e playbooks, Riscos de churn, Oportunidades de expansão e Conversa e histórico.
 
 ### Perguntas guiadas na reunião
 

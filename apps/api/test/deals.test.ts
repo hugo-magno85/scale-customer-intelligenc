@@ -1,3 +1,4 @@
+import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { client, login, setup, type Ctx } from "./helpers.js";
 
@@ -86,6 +87,30 @@ describe("funil de negócios (kanban)", () => {
     expect((await a.get(`/pipelines/${pipelineId}/board?q=acme`)).json().deals).toHaveLength(1);
     expect((await a.get(`/pipelines/${pipelineId}/board?q=xyz`)).json().deals).toHaveLength(0);
     expect((await a.get(`/customers/${customerId}/deals`)).json()[0].id).toBe(dealId);
+  });
+
+  it("card traz a nota das calls do cliente (última e anterior)", async () => {
+    const a = client(ctx, admin, tenant);
+    const before = (await a.get(`/pipelines/${pipelineId}/board`)).json().deals[0];
+    expect(before).toMatchObject({ customerScore: null, customerScorePrev: null, customerCalls: 0 });
+    const c = new pg.Client({ connectionString: ctx.db.ownerUrl });
+    await c.connect();
+    await c.query("BEGIN");
+    await c.query("SELECT set_config('app.tenant_id', $1, true)", [tenant]);
+    for (const [score, cls, ago] of [
+      [62, "attention", "2 days"],
+      [81, "healthy", "1 hour"],
+    ] as const)
+      await c.query(
+        `INSERT INTO customer_health_snapshots (tenant_id, customer_id, score, classification, weights, created_at)
+         VALUES ($1, $2, $3, $4, '{}', now() - $5::interval)`,
+        [tenant, customerId, score, cls, ago],
+      );
+    await c.query("COMMIT");
+    await c.end();
+    const d = (await a.get(`/pipelines/${pipelineId}/board`)).json().deals[0];
+    expect(d).toMatchObject({ customerHealth: "healthy", customerScore: 81, customerScorePrev: 62 });
+    expect((await a.get(`/deals/${d.id}`)).json().customerScore).toBe(81);
   });
 
   it("mover para etapa de ganho fecha o negócio e registra no histórico", async () => {

@@ -78,6 +78,8 @@ async function listDeals(tx: Tx, where: SQL): Promise<Deal[]> {
       (SELECT h.classification FROM customer_health_snapshots h
         WHERE h.customer_id = d.customer_id AND h.classification IS NOT NULL
         ORDER BY h.created_at DESC LIMIT 1) AS customer_health,
+      hs.score AS customer_score, hs.prev_score AS customer_score_prev,
+      mt.calls AS customer_calls, mt.last_call AS customer_last_call,
       d.title, d.owner_user_id, u.name AS owner_name, d.amount_cents, d.expected_close_date::text,
       d.description, d.status, d.closed_at, d.stage_changed_at, d.position,
       d.archived_at IS NOT NULL AS archived, d.connection_id, d.external_url, d.synced_at,
@@ -85,6 +87,18 @@ async function listDeals(tx: Tx, where: SQL): Promise<Deal[]> {
     FROM deals d
     JOIN customers c ON c.id = d.customer_id
     LEFT JOIN users u ON u.id = d.owner_user_id
+    -- Nota das calls: último Customer Health com nota e o anterior (tendência)
+    LEFT JOIN LATERAL (
+      SELECT (array_agg(h.score ORDER BY h.created_at DESC))[1] AS score,
+        (array_agg(h.score ORDER BY h.created_at DESC))[2] AS prev_score
+      FROM (SELECT score, created_at FROM customer_health_snapshots
+            WHERE customer_id = d.customer_id AND score IS NOT NULL
+            ORDER BY created_at DESC LIMIT 2) h
+    ) hs ON true
+    LEFT JOIN LATERAL (
+      SELECT count(*)::int AS calls, max(coalesce(m.ended_at, m.started_at, m.created_at)) AS last_call
+      FROM meetings m WHERE m.customer_id = d.customer_id AND m.status = 'analyzed'
+    ) mt ON true
     WHERE ${where}
     ORDER BY d.position, d.created_at`);
   const iso = (v: unknown) => (v == null ? null : new Date(v as string).toISOString());
@@ -95,6 +109,10 @@ async function listDeals(tx: Tx, where: SQL): Promise<Deal[]> {
     customerId: x.customer_id as string,
     customerName: x.customer_name as string,
     customerHealth: (x.customer_health as Deal["customerHealth"]) ?? null,
+    customerScore: x.customer_score == null ? null : Number(x.customer_score),
+    customerScorePrev: x.customer_score_prev == null ? null : Number(x.customer_score_prev),
+    customerCalls: Number(x.customer_calls ?? 0),
+    customerLastCallAt: iso(x.customer_last_call),
     title: x.title as string,
     ownerUserId: (x.owner_user_id as string | null) ?? null,
     ownerName: (x.owner_name as string | null) ?? null,
