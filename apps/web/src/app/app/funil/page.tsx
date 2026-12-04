@@ -332,6 +332,40 @@ function BoardView({
   );
 }
 
+/**
+ * Tom da etapa alinhado às cores da saúde do cliente (as mesmas do dashboard).
+ * Ganho é verde e perdido é vermelho. Nas etapas em andamento, o nome decide: risco/cancelamento em
+ * vermelho, atenção em amarelo, expansão/oportunidade/renovação em verde; o resto fica azul.
+ * Uma cor escolhida à mão em "Etapas" (diferente das cores padrão) sempre vale.
+ */
+const STAGE_TONE = {
+  blue: { dot: "#2B47FF", bg: "linear-gradient(180deg,#F3F5FF,#FFFFFF 140px)", ring: "#D6DDFF" },
+  green: { dot: "#00A957", bg: "linear-gradient(180deg,#F0FCF5,#FFFFFF 140px)", ring: "#C3EFD7" },
+  amber: { dot: "#E09B00", bg: "linear-gradient(180deg,#FFFBEB,#FFFFFF 140px)", ring: "#FFE79A" },
+  red: { dot: "#E5324F", bg: "linear-gradient(180deg,#FFF3F5,#FFFFFF 140px)", ring: "#FFD0D8" },
+} as const;
+type StageTone = keyof typeof STAGE_TONE;
+const DEFAULT_COLORS = new Set(["#2b47ff", "#007a40", "#d9481c"]);
+const fold = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+function stageTone(stage: PipelineStage): StageTone {
+  if (stage.kind === "won") return "green";
+  if (stage.kind === "lost") return "red";
+  const n = fold(stage.name);
+  if (/risco|cancel|churn|perd|inadimpl|critic/.test(n)) return "red";
+  if (/atencao|alerta|pendenc|aviso/.test(n)) return "amber";
+  if (/expans|oportunidade|upsell|cross|upgrade|renova|ganh|sucesso|saudav/.test(n)) return "green";
+  return "blue";
+}
+function stageColors(stage: PipelineStage) {
+  const tone = STAGE_TONE[stageTone(stage)];
+  const custom = !DEFAULT_COLORS.has(stage.color.toLowerCase());
+  return { ...tone, dot: custom ? stage.color : tone.dot };
+}
+
 function Column({
   stage,
   deals,
@@ -347,18 +381,16 @@ function Column({
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `stage:${stage.id}`, disabled: !canManage });
   const total = deals.reduce((a, d) => a + (d.amountCents ?? 0), 0);
+  const tone = stageColors(stage);
   return (
     <section
       aria-label={`Etapa ${stage.name}`}
-      className="flex w-[284px] shrink-0 flex-col rounded-card border border-white/70 bg-white/55"
+      className="flex w-[284px] shrink-0 flex-col rounded-card border"
+      style={{ background: tone.bg, borderColor: tone.ring }}
     >
       <header className="px-3 pb-2 pt-3">
         <div className="flex items-center gap-2">
-          <span
-            className="h-2.5 w-2.5 shrink-0 rounded-full"
-            style={{ background: stage.color }}
-            aria-hidden
-          />
+          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: tone.dot }} aria-hidden />
           <h2 className="flex-1 truncate text-[13px] font-semibold">{stage.name}</h2>
           <span className="rounded-full bg-white px-2 text-[11px] font-semibold tabular-nums text-ink-soft shadow-sm">
             {deals.length}
@@ -373,23 +405,26 @@ function Column({
             </button>
           )}
         </div>
-        <p
-          className="mt-1 pl-[18px] text-[12px] font-semibold tabular-nums"
-          style={{ color: stage.kind === "won" ? "#00A957" : stage.kind === "lost" ? "#E5324F" : undefined }}
-        >
+        <p className="mt-1 pl-[18px] text-[12px] font-semibold tabular-nums" style={{ color: tone.dot }}>
           {total ? formatBRL(total) : "R$ 0"}
           {stage.kind !== "open" && (
             <span className="font-medium text-ink-soft"> · {stage.kind === "won" ? "ganho" : "perdido"}</span>
           )}
         </p>
-        <div className="mt-2 h-[3px] rounded-full" style={{ background: stage.color, opacity: 0.6 }} />
+        <div className="mt-2 h-[3px] rounded-full" style={{ background: tone.dot, opacity: 0.7 }} />
       </header>
       <div
         ref={setNodeRef}
         className={`flex min-h-32 flex-1 flex-col gap-2 rounded-b-card px-2 pb-3 transition-colors ${isOver ? "bg-brand-soft" : ""}`}
       >
         {deals.map((d) => (
-          <DraggableCard key={d.id} deal={d} canManage={canManage} onOpen={() => onOpen(d.id)} />
+          <DraggableCard
+            key={d.id}
+            deal={d}
+            stageTone={stageTone(stage)}
+            canManage={canManage}
+            onOpen={() => onOpen(d.id)}
+          />
         ))}
         {deals.length === 0 && (
           <div className="rounded-control border border-dashed border-line px-3 py-6 text-center text-[12px] text-ink-soft">
@@ -401,7 +436,17 @@ function Column({
   );
 }
 
-function DraggableCard({ deal, canManage, onOpen }: { deal: Deal; canManage: boolean; onOpen: () => void }) {
+function DraggableCard({
+  deal,
+  stageTone,
+  canManage,
+  onOpen,
+}: {
+  deal: Deal;
+  stageTone: StageTone;
+  canManage: boolean;
+  onOpen: () => void;
+}) {
   const drag = useDraggable({ id: deal.id, disabled: !canManage });
   const drop = useDroppable({ id: deal.id, disabled: !canManage });
   return (
@@ -414,7 +459,7 @@ function DraggableCard({ deal, canManage, onOpen }: { deal: Deal; canManage: boo
       {...drag.listeners}
       className={`${drag.isDragging ? "opacity-40" : ""} ${drop.isOver && !drag.isDragging ? "border-t-2 border-ink pt-1" : ""}`}
     >
-      <CardView deal={deal} onOpen={onOpen} />
+      <CardView deal={deal} stageTone={stageTone} onOpen={onOpen} />
     </div>
   );
 }
@@ -442,12 +487,28 @@ const CARD_TONE = {
   none: { bg: "#FFFFFF", ring: "#E5E8EF", bar: "#94A3B8", label: "Sem análise" },
 } as const;
 
-function CardView({ deal, onOpen, overlay }: { deal: Deal; onOpen?: () => void; overlay?: boolean }) {
+const TONE_HEALTH = { green: "healthy", amber: "attention", red: "high_risk", blue: null } as const;
+
+function CardView({
+  deal,
+  stageTone,
+  onOpen,
+  overlay,
+}: {
+  deal: Deal;
+  stageTone?: StageTone;
+  onOpen?: () => void;
+  overlay?: boolean;
+}) {
   const late =
     deal.status === "open" &&
     deal.expectedCloseDate &&
     deal.expectedCloseDate < new Date().toISOString().slice(0, 10);
-  const tone = CARD_TONE[deal.customerHealth ?? "none"];
+  // Saúde do cliente manda na cor; sem análise, o card acompanha a cor da etapa
+  const fromStage = stageTone ? TONE_HEALTH[stageTone] : null;
+  const tone = deal.customerHealth
+    ? CARD_TONE[deal.customerHealth]
+    : { ...CARD_TONE[fromStage ?? "none"], label: CARD_TONE.none.label };
   return (
     <article
       onClick={onOpen}

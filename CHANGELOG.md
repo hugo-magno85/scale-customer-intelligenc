@@ -19,6 +19,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
   - Somente leitura na plataforma (etapa e dados mudam no Bitrix24); comentários do time continuam permitidos.
   - Banco: migration 0013 (origem do funil, da etapa e do negócio no CRM).
 - Visual do funil igual ao dashboard (claro e vibrante): resumo no topo (em andamento, ganhos, clientes em risco), colunas com cor da etapa e total em R$, e cards em gradiente suave pela saúde do cliente (verde saudável, amarelo atenção, vermelho em risco).
+- Cores das etapas alinhadas às da saúde do cliente: ganho e etapas de expansão/oportunidade em verde, atenção em amarelo, risco/cancelamento e perdido em vermelho, demais em azul (cor escolhida à mão em "Etapas" continua valendo). Card de cliente ainda sem análise acompanha a cor da etapa.
 
 ### Perguntas guiadas na reunião
 
