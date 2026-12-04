@@ -155,8 +155,8 @@ function Funil() {
           <RefreshCw size={13} aria-hidden />
           <span>
             <strong className="text-ink">Espelho do Bitrix24</strong> · etapas e negócios são atualizados
-            automaticamente pelo CRM. Para mover um negócio, mude a etapa no Bitrix24. Comentários do time ficam
-            aqui.
+            automaticamente pelo CRM. Para mover um negócio, mude a etapa no Bitrix24. Comentários do time
+            ficam aqui.
           </span>
         </p>
       )}

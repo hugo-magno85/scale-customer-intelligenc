@@ -158,7 +158,9 @@ export function DealDrawer({
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-line px-3 py-2 text-xs text-ink-soft">
                 <span>
                   Vem do Bitrix24: etapa, valor, previsão e responsável são atualizados pelo CRM
-                  {deal.syncedAt && ` (última atualização ${new Date(deal.syncedAt).toLocaleString("pt-BR")})`}.
+                  {deal.syncedAt &&
+                    ` (última atualização ${new Date(deal.syncedAt).toLocaleString("pt-BR")})`}
+                  .
                 </span>
                 {deal.externalUrl && (
                   <a
@@ -279,7 +281,8 @@ export function DealDrawer({
                 {deal.events.map((ev) => (
                   <li key={ev.id} className="border-l-2 border-line pl-3">
                     <div className="text-xs text-ink-soft">
-                      {ev.actorName ?? (ev.data.source === "bitrix24" ? "Bitrix24" : "Sistema")} · {new Date(ev.createdAt).toLocaleString("pt-BR")}
+                      {ev.actorName ?? (ev.data.source === "bitrix24" ? "Bitrix24" : "Sistema")} ·{" "}
+                      {new Date(ev.createdAt).toLocaleString("pt-BR")}
                     </div>
                     {ev.type === "comment" && <p className="whitespace-pre-wrap">{ev.body}</p>}
                     {ev.type === "created" && (
@@ -301,7 +304,11 @@ export function DealDrawer({
                       </p>
                     )}
                     {ev.type === "archived" && (
-                      <p>{ev.data.reason ? `Saiu do quadro: ${String(ev.data.reason)}.` : "Arquivou o negócio."}</p>
+                      <p>
+                        {ev.data.reason
+                          ? `Saiu do quadro: ${String(ev.data.reason)}.`
+                          : "Arquivou o negócio."}
+                      </p>
                     )}
                     {ev.type === "restored" && <p>Restaurou o negócio.</p>}
                   </li>
