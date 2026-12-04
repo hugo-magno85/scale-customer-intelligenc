@@ -12,11 +12,10 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import type { Board, Customer, Deal, Pipeline, PipelineStage, TenantMember } from "@sci/contracts";
-import { CalendarClock, Plus, RefreshCw, Settings2, X } from "lucide-react";
+import { Building2, CalendarClock, Plus, RefreshCw, Settings2, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { DealDrawer } from "@/components/deal-drawer";
-import { HealthBadge } from "@/components/health";
 import { Button, Empty, ErrorText, Input, PageHeader } from "@/components/ui";
 import { api, formatBRL } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -178,20 +177,23 @@ function Funil() {
         </Empty>
       ) : (
         board && (
-          <BoardView
-            board={board}
-            setBoard={setBoard}
-            canManage={canManage && !mirrored}
-            onOpen={setOpen}
-            onNew={(stageId) => {
-              setNewDealStage(stageId);
-              setDialog("deal");
-            }}
-            onError={(m) => {
-              // recarrega o quadro real e só então mostra o erro (o recarregamento limpa a mensagem)
-              void loadBoard().then(() => setErr(m));
-            }}
-          />
+          <>
+            <BoardSummary board={board} />
+            <BoardView
+              board={board}
+              setBoard={setBoard}
+              canManage={canManage && !mirrored}
+              onOpen={setOpen}
+              onNew={(stageId) => {
+                setNewDealStage(stageId);
+                setDialog("deal");
+              }}
+              onError={(m) => {
+                // recarrega o quadro real e só então mostra o erro (o recarregamento limpa a mensagem)
+                void loadBoard().then(() => setErr(m));
+              }}
+            />
+          </>
         )
       )}
 
@@ -347,34 +349,52 @@ function Column({
   const total = deals.reduce((a, d) => a + (d.amountCents ?? 0), 0);
   return (
     <section
-      ref={setNodeRef}
       aria-label={`Etapa ${stage.name}`}
-      className={`flex w-72 shrink-0 flex-col rounded-card border bg-canvas ${isOver ? "border-ink" : "border-line"}`}
+      className="flex w-[284px] shrink-0 flex-col rounded-card border border-white/70 bg-white/55"
     >
-      <header
-        className="border-b border-line px-3 py-2.5"
-        style={{ boxShadow: `inset 0 3px 0 ${stage.color}` }}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="truncate text-sm font-semibold">{stage.name}</h2>
-          <span className="text-xs text-ink-soft">{deals.length}</span>
+      <header className="px-3 pb-2 pt-3">
+        <div className="flex items-center gap-2">
+          <span
+            className="h-2.5 w-2.5 shrink-0 rounded-full"
+            style={{ background: stage.color }}
+            aria-hidden
+          />
+          <h2 className="flex-1 truncate text-[13px] font-semibold">{stage.name}</h2>
+          <span className="rounded-full bg-white px-2 text-[11px] font-semibold tabular-nums text-ink-soft shadow-sm">
+            {deals.length}
+          </span>
+          {canManage && stage.kind === "open" && (
+            <button
+              onClick={onNew}
+              className="rounded p-0.5 text-ink-soft hover:bg-white hover:text-ink"
+              aria-label={`Criar negócio em ${stage.name}`}
+            >
+              <Plus size={14} />
+            </button>
+          )}
         </div>
-        <div className="text-xs text-ink-soft">
-          {total ? formatBRL(total) : "—"}
-          {stage.kind !== "open" && ` · ${stage.kind === "won" ? "ganho" : "perdido"}`}
-        </div>
+        <p
+          className="mt-1 pl-[18px] text-[12px] font-semibold tabular-nums"
+          style={{ color: stage.kind === "won" ? "#00A957" : stage.kind === "lost" ? "#E5324F" : undefined }}
+        >
+          {total ? formatBRL(total) : "R$ 0"}
+          {stage.kind !== "open" && (
+            <span className="font-medium text-ink-soft"> · {stage.kind === "won" ? "ganho" : "perdido"}</span>
+          )}
+        </p>
+        <div className="mt-2 h-[3px] rounded-full" style={{ background: stage.color, opacity: 0.6 }} />
       </header>
-      <div className="flex min-h-24 flex-1 flex-col gap-2 p-2">
+      <div
+        ref={setNodeRef}
+        className={`flex min-h-32 flex-1 flex-col gap-2 rounded-b-card px-2 pb-3 transition-colors ${isOver ? "bg-brand-soft" : ""}`}
+      >
         {deals.map((d) => (
           <DraggableCard key={d.id} deal={d} canManage={canManage} onOpen={() => onOpen(d.id)} />
         ))}
-        {canManage && stage.kind === "open" && (
-          <button
-            onClick={onNew}
-            className="mt-auto flex items-center gap-1.5 rounded-control px-2 py-1.5 text-xs text-ink-soft hover:bg-white hover:text-ink"
-          >
-            <Plus size={13} /> Adicionar negócio
-          </button>
+        {deals.length === 0 && (
+          <div className="rounded-control border border-dashed border-line px-3 py-6 text-center text-[12px] text-ink-soft">
+            {canManage ? "Arraste negócios para cá" : "Nenhum negócio nesta etapa"}
+          </div>
         )}
       </div>
     </section>
@@ -399,39 +419,140 @@ function DraggableCard({ deal, canManage, onOpen }: { deal: Deal; canManage: boo
   );
 }
 
+/** Cores do card no visual claro e vibrante: fundo em gradiente suave pela saúde do cliente. */
+const CARD_TONE = {
+  healthy: {
+    bg: "linear-gradient(145deg,#F0FCF5,#D4F5E3)",
+    ring: "#C3EFD7",
+    bar: "#00A957",
+    label: "Saudável",
+  },
+  attention: {
+    bg: "linear-gradient(145deg,#FFFBEB,#FFEFB8)",
+    ring: "#FFE79A",
+    bar: "#E09B00",
+    label: "Atenção",
+  },
+  high_risk: {
+    bg: "linear-gradient(145deg,#FFF3F5,#FFDDE3)",
+    ring: "#FFD0D8",
+    bar: "#E5324F",
+    label: "Em risco",
+  },
+  none: { bg: "#FFFFFF", ring: "#E5E8EF", bar: "#94A3B8", label: "Sem análise" },
+} as const;
+
 function CardView({ deal, onOpen, overlay }: { deal: Deal; onOpen?: () => void; overlay?: boolean }) {
   const late =
     deal.status === "open" &&
     deal.expectedCloseDate &&
     deal.expectedCloseDate < new Date().toISOString().slice(0, 10);
+  const tone = CARD_TONE[deal.customerHealth ?? "none"];
   return (
     <article
       onClick={onOpen}
       onKeyDown={(e) => e.key === "Enter" && onOpen?.()}
-      className={`cursor-pointer rounded-control border border-line bg-white p-3 text-sm hover:border-ink ${overlay ? "rotate-1 shadow-lg" : ""}`}
+      tabIndex={0}
+      className={`relative cursor-pointer overflow-hidden rounded-xl border p-3 pl-3.5 text-left shadow-sm transition-shadow hover:shadow-md ${overlay ? "rotate-[1.5deg] shadow-lg" : ""}`}
+      style={{ background: tone.bg, borderColor: tone.ring }}
       aria-label={`Abrir negócio ${deal.title}`}
     >
-      <div className="font-medium leading-snug">{deal.title}</div>
-      <div className="mt-0.5 truncate text-xs text-ink-soft">{deal.customerName}</div>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5">
-        <HealthBadge value={deal.customerHealth} />
-        {deal.amountCents != null && (
-          <span className="text-xs font-medium">{formatBRL(deal.amountCents)}</span>
-        )}
-      </div>
-      <div className="mt-2 flex items-center justify-between text-[11px] text-ink-soft">
-        <span>
-          {deal.ownerName ?? "Sem responsável"}
-          {deal.source === "bitrix24" && <span className="ml-1.5 rounded bg-track px-1 py-px">Bitrix24</span>}
-        </span>
-        {deal.expectedCloseDate && (
-          <span className={`flex items-center gap-1 ${late ? "font-medium text-risk" : ""}`}>
-            <CalendarClock size={11} aria-hidden />
-            {new Date(`${deal.expectedCloseDate}T12:00:00`).toLocaleDateString("pt-BR")}
+      <span className="absolute inset-y-0 left-0 w-1" style={{ background: tone.bar }} aria-hidden />
+      <div className="flex items-start justify-between gap-2">
+        <p className="line-clamp-2 text-[13px] font-semibold leading-snug">{deal.title}</p>
+        {deal.source === "bitrix24" && (
+          <span className="shrink-0 rounded-full bg-white/80 px-1.5 py-px text-[10px] font-medium text-ink-soft">
+            Bitrix24
           </span>
         )}
       </div>
+      <p className="mt-1.5 text-[15px] font-semibold tabular-nums tracking-tight">
+        {deal.amountCents != null ? formatBRL(deal.amountCents) : "—"}
+      </p>
+      <div className="mt-2 space-y-1 text-[12px] text-ink-soft">
+        <p className="flex items-center gap-1.5 truncate">
+          <Building2 size={12} className="shrink-0" aria-hidden />
+          {deal.customerName}
+        </p>
+        {deal.expectedCloseDate && (
+          <p className={`flex items-center gap-1.5 ${late ? "font-semibold text-risk" : ""}`}>
+            <CalendarClock size={12} className="shrink-0" aria-hidden />
+            Fechamento {new Date(`${deal.expectedCloseDate}T12:00:00`).toLocaleDateString("pt-BR")}
+          </p>
+        )}
+      </div>
+      <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-black/5 pt-2 text-[11.5px]">
+        <span className="flex min-w-0 items-center gap-1.5 text-ink-soft">
+          <span
+            className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-white text-[9px] font-semibold text-ink"
+            aria-hidden
+          >
+            {(deal.ownerName ?? "?").slice(0, 1).toUpperCase()}
+          </span>
+          <span className="truncate">{deal.ownerName ?? "Sem responsável"}</span>
+        </span>
+        <span className="shrink-0 font-semibold" style={{ color: tone.bar }}>
+          {tone.label}
+        </span>
+      </div>
     </article>
+  );
+}
+
+/** Resumo do funil no topo do quadro, nos mesmos cartões em gradiente do dashboard. */
+function BoardSummary({ board }: { board: Board }) {
+  const sum = (ds: Deal[]) => ds.reduce((a, d) => a + (d.amountCents ?? 0), 0);
+  const open = board.deals.filter((d) => d.status === "open");
+  const won = board.deals.filter((d) => d.status === "won");
+  const risk = open.filter((d) => d.customerHealth === "high_risk");
+  const items = [
+    {
+      label: "Em andamento",
+      value: `${open.length}`,
+      sub: formatBRL(sum(open)),
+      color: "#2B47FF",
+      ink: "#1A2A8F",
+      bg: "linear-gradient(145deg,#F3F5FF,#E2E8FF)",
+    },
+    {
+      label: "Ganhos",
+      value: `${won.length}`,
+      sub: formatBRL(sum(won)),
+      color: "#00A957",
+      ink: "#00562C",
+      bg: "linear-gradient(145deg,#F0FCF5,#D4F5E3)",
+    },
+    {
+      label: "Clientes em risco",
+      value: `${risk.length}`,
+      sub: formatBRL(sum(risk)),
+      color: "#E5324F",
+      ink: "#8C1027",
+      bg: "linear-gradient(145deg,#FFF3F5,#FFDDE3)",
+    },
+  ];
+  return (
+    <div className="mb-4 grid gap-3 sm:grid-cols-3">
+      {items.map((i) => (
+        <div
+          key={i.label}
+          className="rounded-card border border-white/70 px-4 py-3"
+          style={{ background: i.bg }}
+        >
+          <div className="text-[12px] font-semibold" style={{ color: i.ink }}>
+            {i.label}
+          </div>
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="text-2xl font-semibold tabular-nums" style={{ color: i.color }}>
+              {i.value}
+            </span>
+            <span className="text-[13px] font-medium tabular-nums" style={{ color: i.ink }}>
+              {i.sub}
+            </span>
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 

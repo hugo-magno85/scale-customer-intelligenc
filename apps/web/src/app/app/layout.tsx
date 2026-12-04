@@ -81,7 +81,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       </aside>
       <main
         className={`min-w-0 flex-1 px-4 py-6 md:px-10 md:py-8 ${
-          pathname.startsWith("/app/dashboard") ? "theme-dashboard" : ""
+          pathname.startsWith("/app/dashboard") || pathname.startsWith("/app/funil") ? "theme-dashboard" : ""
         }`}
       >
         <div className="mb-5 flex gap-2 md:hidden">

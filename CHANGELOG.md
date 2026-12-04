@@ -18,6 +18,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
   - Card ligado ao cliente da empresa do negócio; valor (BRL), previsão, responsável e link "Abrir no Bitrix24".
   - Somente leitura na plataforma (etapa e dados mudam no Bitrix24); comentários do time continuam permitidos.
   - Banco: migration 0013 (origem do funil, da etapa e do negócio no CRM).
+- Visual do funil igual ao dashboard (claro e vibrante): resumo no topo (em andamento, ganhos, clientes em risco), colunas com cor da etapa e total em R$, e cards em gradiente suave pela saúde do cliente (verde saudável, amarelo atenção, vermelho em risco).
 
 ### Perguntas guiadas na reunião
 
