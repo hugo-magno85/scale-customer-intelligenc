@@ -4,6 +4,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Não lançado]
 
+### Perguntas guiadas na reunião
+
+- Liga/desliga "Perguntas guiadas" no painel da extensão, por reunião. Desligado: nenhuma sugestão, mas sinais e checklist continuam.
+- Lista "Perguntas da reunião" com flag ✓ nas perguntas sugeridas que foram feitas (marcadas pelo profissional ou detectadas na conversa) e ↷ nas puladas.
+- Botão "Próxima pergunta" pula a sugestão sem contexto e traz outra, sem repetir. "Marcar como realizada" virou "✓ Fiz esta pergunta".
+- API: `POST /v1/meetings/:id/intelligence/guided` (`{ enabled }`, auditado); o estado da inteligência ganha `guided` e `history`.
+
 ### Identidade visual da Academia Scale
 
 - Sistema (menos o dashboard executivo) segue o manual de marca:

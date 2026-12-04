@@ -56,8 +56,21 @@ export const ChecklistItem = z.object({
 });
 export type ChecklistItem = z.infer<typeof ChecklistItem>;
 
+/** Pergunta sugerida já resolvida na reunião: feita (flag) ou pulada pelo profissional. */
+export const AskedQuestion = z.object({
+  id: Uuid,
+  question: z.string(),
+  status: z.enum(["done", "ignored"]),
+  /** true quando a plataforma detectou na fala que a pergunta foi feita. */
+  detected: z.boolean(),
+  createdAt: z.string(),
+});
+export type AskedQuestion = z.infer<typeof AskedQuestion>;
+
 export const MeetingIntelligence = z.object({
   meetingId: Uuid,
+  /** Perguntas guiadas ligadas nesta reunião. Desligadas: sem sugestões, só sinais e checklist. */
+  guided: z.boolean(),
   mode: z.enum(["preparation", "copilot", "ended"]),
   current: Suggestion.nullable(),
   alternatives: z.array(Suggestion),
@@ -66,8 +79,12 @@ export const MeetingIntelligence = z.object({
   /** Pontos a investigar levantados na preparação (histórico, playbook, tipo de reunião). */
   preparationNotes: z.array(z.string()),
   degraded: z.array(z.string()),
+  /** Perguntas sugeridas já feitas ou puladas, da mais recente para a mais antiga. */
+  history: z.array(AskedQuestion),
 });
 export type MeetingIntelligence = z.infer<typeof MeetingIntelligence>;
+
+export const GuidedModeRequest = z.object({ enabled: z.boolean() });
 
 export const SuggestionAction = z.object({ note: z.string().trim().max(1000).optional() });
 export const MeetingNoteRequest = z.object({

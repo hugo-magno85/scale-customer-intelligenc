@@ -151,6 +151,29 @@ describe("Modo Preparação e ações do profissional", () => {
     const after = (await a.get(`/meetings/${meetingId}/intelligence`)).json();
     expect(after.current.id).toBe(before.current.id);
     expect(after.checklist.find((c: { key: string }) => c.key === "pb:prioridades").status).toBe("covered");
+    // flags das perguntas feitas/puladas também voltam do banco
+    expect(after.history.map((h: { status: string }) => h.status)).toEqual(
+      expect.arrayContaining(["done", "ignored"]),
+    );
+  });
+
+  it("desliga e religa as perguntas guiadas (com auditoria)", async () => {
+    const a = client(ctx, admin, tenant);
+    const off = (await a.post(`/meetings/${meetingId}/intelligence/guided`, { enabled: false })).json();
+    expect(off.guided).toBe(false);
+    expect(off.current).toBeNull();
+    const still = (await a.get(`/meetings/${meetingId}/intelligence`)).json();
+    expect(still.current).toBeNull();
+    const on = (await a.post(`/meetings/${meetingId}/intelligence/guided`, { enabled: true })).json();
+    expect(on.guided).toBe(true);
+    expect(on.current).not.toBeNull();
+    expect(
+      (
+        await client(ctx, analyst, tenant).post(`/meetings/${meetingId}/intelligence/guided`, {
+          enabled: false,
+        })
+      ).statusCode,
+    ).toBe(403);
   });
 
   it("analista vê, mas não interage; outro tenant não vê", async () => {

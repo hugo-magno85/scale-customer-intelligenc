@@ -56,6 +56,10 @@ export class MeetingBrain {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private listeners = new Set<(s: MeetingIntelligence) => void>();
   private readonly degraded = new Set<string>();
+  /** Perguntas guiadas ligadas (o profissional pode desligar durante a reunião). */
+  private guided = true;
+  /** Sugestões que a plataforma detectou como feitas na fala (não persistido). */
+  private readonly detected = new Set<string>();
 
   constructor(
     private readonly ctx: BrainContext,
@@ -83,14 +87,44 @@ export class MeetingBrain {
   state(): MeetingIntelligence {
     return {
       meetingId: this.ctx.meetingId,
+      guided: this.guided,
       mode: this.mode,
-      current: this.current,
-      alternatives: this.alternatives,
+      current: this.guided ? this.current : null,
+      alternatives: this.guided ? this.alternatives : [],
       checklist: this.checklist,
       signals: this.signals.map(({ at: _at, ...s }) => s),
       preparationNotes: this.prepNotes,
       degraded: [...this.degraded],
+      history: this.suggestions
+        .filter((s) => s.status === "done" || s.status === "ignored")
+        .slice(-30)
+        .reverse()
+        .map((s) => ({
+          id: s.id,
+          question: s.question,
+          status: s.status as "done" | "ignored",
+          detected: this.detected.has(s.id),
+          createdAt: s.createdAt,
+        })),
     };
+  }
+
+  isGuided() {
+    return this.guided;
+  }
+
+  /** Liga/desliga as perguntas guiadas. Ao religar, traz uma sugestão se não houver nenhuma. */
+  async setGuided(enabled: boolean) {
+    this.guided = enabled;
+    if (!enabled && this.current) {
+      // Sugestão em aberto sai de cena (não entra no histórico de feitas/puladas)
+      await this.setStatus(this.current, "replaced");
+      this.current = null;
+      this.alternatives = [];
+    }
+    if (enabled && !this.current && this.mode !== "ended") await this.suggestNext(null, "manual");
+    this.emit();
+    return this.state();
   }
 
   /** Restaura o estado persistido (ao reconectar). */
@@ -115,7 +149,7 @@ export class MeetingBrain {
 
   /** Modo Preparação: primeira recomendação antes da conversa começar. */
   async prepare(): Promise<MeetingIntelligence> {
-    if (!this.current) await this.suggestNext(null, "prepare");
+    if (!this.current && this.guided) await this.suggestNext(null, "prepare");
     this.emit();
     return this.state();
   }
@@ -244,6 +278,7 @@ export class MeetingBrain {
 
     // Pergunta atual feita pelo profissional → registra e gera aprofundamento
     if (this.current && askedCurrent) {
+      this.detected.add(this.current.id);
       await this.resolveCurrent("done", answerIncomplete);
     } else if (
       this.current &&
@@ -263,7 +298,7 @@ export class MeetingBrain {
       newSignals.find((s) => s.kind === "risk") ??
       newSignals[0] ??
       null;
-    if (!this.current) await this.suggestNext(trigger, "analysis");
+    if (!this.current && this.guided) await this.suggestNext(trigger, "analysis");
     this.emit();
   }
 
@@ -422,6 +457,7 @@ export class MeetingBrain {
     const signal = top.matchedSignal ? (this.signals.find((s) => s.key === top.matchedSignal) ?? null) : null;
     const s = await this.materialize(top.candidate, signal ?? trigger, phase);
     this.current = s;
+    this.suggestions.push(s);
     this.used.add(top.candidate.key);
     this.lastSuggestionAt = this.now();
     const alts = ranked.slice(1, 1 + this.ctx.settings.maxAlternativeSuggestions);
@@ -546,7 +582,7 @@ export class MeetingBrain {
   async markDone(id: string) {
     if (this.current?.id !== id) return this.state();
     await this.resolveCurrent("done");
-    await this.suggestNext(null, "manual");
+    if (this.guided) await this.suggestNext(null, "manual");
     this.emit();
     return this.state();
   }
@@ -554,7 +590,7 @@ export class MeetingBrain {
   async ignore(id: string) {
     if (this.current?.id !== id) return this.state();
     await this.resolveCurrent("ignored");
-    await this.suggestNext(null, "manual");
+    if (this.guided) await this.suggestNext(null, "manual");
     this.emit();
     return this.state();
   }

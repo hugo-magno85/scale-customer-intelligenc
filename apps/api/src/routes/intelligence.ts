@@ -1,4 +1,4 @@
-import { MeetingIntelligence, MeetingNoteRequest } from "@sci/contracts";
+import { GuidedModeRequest, MeetingIntelligence, MeetingNoteRequest } from "@sci/contracts";
 import { asc, eq, meetingNotes, meetings } from "@sci/db";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
@@ -66,6 +66,32 @@ export async function intelligenceRoutes(base: FastifyInstance) {
     );
   action("done", (b, sid) => b.markDone(sid), "suggestion.done");
   action("ignore", (b, sid) => b.ignore(sid), "suggestion.ignored");
+
+  // Liga/desliga as perguntas guiadas nesta reunião
+  app.post(
+    "/meetings/:id/intelligence/guided",
+    {
+      schema: {
+        tags: ["intelligence"],
+        params: Id,
+        body: GuidedModeRequest,
+        response: { 200: MeetingIntelligence },
+      },
+      preHandler: requirePermission("meetings.capture"),
+    },
+    async (req) => {
+      const brain = await guard(req, req.params.id, true);
+      const s = await brain.setGuided(req.body.enabled);
+      await tenantTx(req, (tx) =>
+        audit(tx, req, {
+          action: req.body.enabled ? "meeting.guided_on" : "meeting.guided_off",
+          entityType: "meeting",
+          entityId: req.params.id,
+        }),
+      );
+      return s;
+    },
+  );
 
   app.post(
     "/meetings/:id/suggestions/next",

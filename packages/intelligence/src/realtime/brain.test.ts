@@ -298,3 +298,52 @@ describe("falas acumuladas entre análises", () => {
     expect(b.state().current!.evidence?.text).toContain("cancelar");
   });
 });
+
+describe("perguntas guiadas: liga/desliga, flags e próxima pergunta", () => {
+  it("marca com flag a pergunta detectada na fala e a feita manualmente", async () => {
+    const b = new MeetingBrain(ctx());
+    await b.prepare();
+    const first = b.state().current!;
+    b.onSegment(say("internal", first.question), 0);
+    await b.analyze();
+    let st = b.state();
+    expect(st.history[0]).toMatchObject({ id: first.id, status: "done", detected: true });
+
+    const second = st.current!;
+    await b.markDone(second.id);
+    st = b.state();
+    expect(st.history[0]).toMatchObject({ id: second.id, status: "done", detected: false });
+    expect(st.history[1]!.id).toBe(first.id);
+  });
+
+  it("próxima pergunta pula a atual sem repetir e registra como pulada", async () => {
+    const b = new MeetingBrain(ctx());
+    await b.prepare();
+    const first = b.state().current!;
+    await b.ignore(first.id);
+    const st = b.state();
+    expect(st.current!.id).not.toBe(first.id);
+    expect(st.current!.candidateKey).not.toBe(first.candidateKey);
+    expect(st.history[0]).toMatchObject({ id: first.id, status: "ignored", detected: false });
+  });
+
+  it("desligada não sugere nada (mas segue detectando sinais); religada volta a sugerir", async () => {
+    const b = new MeetingBrain(ctx());
+    await b.prepare();
+    const st0 = await b.setGuided(false);
+    expect(st0.guided).toBe(false);
+    expect(st0.current).toBeNull();
+    expect(st0.alternatives).toEqual([]);
+    expect(st0.history).toEqual([]); // a sugestão aberta não vira "pulada"
+
+    b.onSegment(say("customer", "Estamos utilizando pouco o sistema, a equipe não se adaptou."), 0);
+    await b.analyze();
+    expect(b.state().current).toBeNull();
+    expect(b.state().signals.map((s) => s.key)).toContain("low_adoption");
+    expect((await b.prepare()).current).toBeNull();
+
+    const st1 = await b.setGuided(true);
+    expect(st1.guided).toBe(true);
+    expect(st1.current).not.toBeNull();
+  });
+});

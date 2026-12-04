@@ -227,3 +227,51 @@ textarea {
   flex-wrap: wrap;
   gap: 6px;
 }
+/* Perguntas guiadas: liga/desliga e flags das perguntas feitas */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.toggle input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--ok);
+}
+.flags {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.flags li {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 6px;
+  align-items: start;
+  line-height: 1.35;
+}
+.flags .flag {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 2px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.flags .done .flag {
+  background: var(--ok);
+  color: #fff;
+}
+.flags .skipped {
+  color: var(--soft);
+}
+.flags .skipped .flag {
+  border: 1px solid var(--soft);
+}

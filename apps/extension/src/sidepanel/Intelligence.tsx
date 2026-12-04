@@ -36,10 +36,13 @@ export function IntelligencePanel({
   if (!state) return <div className="card muted">Carregando inteligência…</div>;
   const s: Suggestion | null = state.current;
 
-  async function act(path: string) {
+  const guided = state.guided ?? true;
+  const history = state.history ?? [];
+
+  async function act(path: string, body: object = {}) {
     setBusy(true);
     try {
-      setState(await api<MeetingIntelligence>(`/meetings/${meetingId}/${path}`, { json: {} }));
+      setState(await api<MeetingIntelligence>(`/meetings/${meetingId}/${path}`, { json: body }));
       setMsg(null);
     } catch (e) {
       setMsg((e as Error).message);
@@ -74,13 +77,30 @@ export function IntelligencePanel({
       <div className="card stack suggestion" aria-live="polite">
         <div className="row between">
           <div className="brand">INTELIGÊNCIA EM TEMPO REAL</div>
-          {s && (
+          {canAct && (
+            <label className="toggle" title="Liga ou desliga as perguntas sugeridas nesta reunião">
+              <input
+                type="checkbox"
+                checked={guided}
+                disabled={busy}
+                onChange={(e) => void act("intelligence/guided", { enabled: e.target.checked })}
+              />
+              <span>Perguntas guiadas</span>
+            </label>
+          )}
+        </div>
+        {guided && s && (
+          <div className="row">
             <span className={`pill ${s.priority === "high" ? "live" : ""}`}>
               Prioridade {PRIORITY[s.priority].toLowerCase()}
             </span>
-          )}
-        </div>
-        {s ? (
+          </div>
+        )}
+        {!guided ? (
+          <p className="muted">
+            Perguntas guiadas desligadas nesta reunião. Os sinais e o checklist continuam sendo acompanhados.
+          </p>
+        ) : s ? (
           <>
             <div className="q">{s.question}</div>
             <dl className="kv">
@@ -108,17 +128,15 @@ export function IntelligencePanel({
             {canAct && (
               <div className="chips">
                 <button className="btn" disabled={busy} onClick={() => void act(`suggestions/${s.id}/done`)}>
-                  Marcar como realizada
+                  ✓ Fiz esta pergunta
                 </button>
                 <button
                   className="btn ghost"
                   disabled={busy}
+                  title="Pula esta pergunta (sem contexto agora) e traz outra"
                   onClick={() => void act(`suggestions/${s.id}/ignore`)}
                 >
-                  Ignorar
-                </button>
-                <button className="btn ghost" disabled={busy} onClick={() => void act("suggestions/next")}>
-                  Outra pergunta
+                  Próxima pergunta →
                 </button>
               </div>
             )}
@@ -194,6 +212,30 @@ export function IntelligencePanel({
         )}
       </div>
 
+      {history.length > 0 && (
+        <div className="card stack">
+          <div className="brand">PERGUNTAS DA REUNIÃO</div>
+          <ul className="flags">
+            {history.map((h) => (
+              <li key={h.id} className={h.status === "done" ? "done" : "skipped"}>
+                <span className="flag" aria-hidden>
+                  {h.status === "done" ? "✓" : "↷"}
+                </span>
+                <span>
+                  {h.question}
+                  <small className="muted">
+                    {h.status === "ignored"
+                      ? " · pulada"
+                      : h.detected
+                        ? " · feita (detectada na conversa)"
+                        : " · feita"}
+                  </small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {state.signals.length > 0 && (
         <div className="card stack">
           <div className="brand">SINAIS IDENTIFICADOS</div>
@@ -208,7 +250,7 @@ export function IntelligencePanel({
           ))}
         </div>
       )}
-      {state.alternatives.length > 0 && (
+      {guided && state.alternatives.length > 0 && (
         <details className="card">
           <summary className="muted">Outras perguntas possíveis ({state.alternatives.length})</summary>
           <ul style={{ paddingLeft: 16 }}>
