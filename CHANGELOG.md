@@ -4,6 +4,17 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Não lançado]
 
+### Funil de negócios (kanban)
+
+- Novo menu "Funil de Negócios": kanban com arrastar e soltar, adaptado do Scale OS.
+  - Cada card é um negócio ligado a uma empresa da Carteira, com a saúde do cliente no card.
+  - Vários funis por tenant; etapas com cor, ordem e tipo (em andamento, ganho, perdido). O status do negócio vem sempre do tipo da etapa.
+  - Ficha do negócio: valor, previsão de fechamento, responsável, descrição, troca de etapa, arquivar, comentários do time e histórico (criação, mudanças de etapa e de campos).
+  - Busca por negócio ou empresa; total em R$ por coluna; previsão vencida em destaque.
+- Página do cliente mostra os negócios dele no funil.
+- Banco: migration 0012 (`pipelines`, `pipeline_stages`, `deals`, `deal_events`) com RLS forçado; a etapa precisa ser do mesmo funil (chave composta) e o cliente do mesmo tenant.
+- Permissões: leitura com `customers.read`, alterações com `customers.manage`.
+
 ### Perguntas guiadas na reunião
 
 - Liga/desliga "Perguntas guiadas" no painel da extensão, por reunião. Desligado: nenhuma sugestão, mas sinais e checklist continuam.

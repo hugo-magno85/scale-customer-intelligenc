@@ -7,6 +7,8 @@ import {
   type Contact,
   type Customer,
   type CustomerCrmRef,
+  type Deal,
+  type Pipeline,
   type HealthSnapshot,
   type Meeting,
 } from "@sci/contracts";
@@ -29,6 +31,8 @@ export default function CustomerPage() {
     can("analyses.read") ? `/customers/${id}/health` : null,
   );
   const crmRefs = useApi<CustomerCrmRef[]>(`/customers/${id}/crm-refs`);
+  const deals = useApi<Deal[]>(`/customers/${id}/deals`);
+  const pipes = useApi<Pipeline[]>(`/pipelines`);
   const [err, setErr] = useState<string | null>(null);
 
   async function addContact(e: FormEvent<HTMLFormElement>) {
@@ -99,6 +103,39 @@ export default function CustomerPage() {
           </div>
         </Card>
       ))}
+      {deals.data && deals.data.length > 0 && (
+        <Card className="mb-4 text-sm">
+          <div className="mb-2 text-xs uppercase tracking-wide text-ink-soft">Negócios no funil</div>
+          <ul className="divide-y divide-line">
+            {deals.data.map((d) => {
+              const p = pipes.data?.find((x) => x.id === d.pipelineId);
+              const st = p?.stages.find((x) => x.id === d.stageId);
+              return (
+                <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
+                  <Link
+                    href={`/app/funil?funil=${d.pipelineId}&negocio=${d.id}`}
+                    className="font-medium text-brand hover:underline"
+                  >
+                    {d.title}
+                  </Link>
+                  <span className="text-ink-soft">
+                    {p?.name ?? "Funil"} · {st?.name ?? "etapa removida"}
+                    {d.archived ? " · arquivado" : ""}
+                  </span>
+                  <span
+                    className={`badge ${d.status === "won" ? "badge-healthy" : d.status === "lost" ? "badge-risk" : "badge-neutral"}`}
+                  >
+                    {d.status === "won" ? "Ganho" : d.status === "lost" ? "Perdido" : "Em andamento"}
+                  </span>
+                  {d.amountCents != null && (
+                    <span className="ml-auto font-medium">{formatBRL(d.amountCents)}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>
           <div className="text-xs uppercase tracking-wide text-ink-soft">Receita mensal</div>

@@ -4,6 +4,7 @@ import {
   boolean,
   customType,
   date,
+  doublePrecision,
   integer,
   numeric,
   inet,
@@ -644,6 +645,75 @@ export const crmEventHooks = pgTable("crm_event_hooks", {
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
 
+// --- 0012: Funil de negócios (kanban) ---------------------------------------
+export const pipelines = pgTable("pipelines", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  name: text("name").notNull(),
+  position: integer("position").notNull().default(0),
+  archivedAt: ts("archived_at"),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+export const pipelineStages = pgTable("pipeline_stages", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  pipelineId: uuid("pipeline_id").notNull(),
+  name: text("name").notNull(),
+  color: text("color").notNull().default("#2b47ff"),
+  kind: text("kind", { enum: ["open", "won", "lost"] })
+    .notNull()
+    .default("open"),
+  position: integer("position").notNull().default(0),
+  archivedAt: ts("archived_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+export const deals = pgTable("deals", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  pipelineId: uuid("pipeline_id").notNull(),
+  stageId: uuid("stage_id").notNull(),
+  customerId: uuid("customer_id").notNull(),
+  title: text("title").notNull(),
+  ownerUserId: uuid("owner_user_id"),
+  amountCents: bigint("amount_cents", { mode: "number" }),
+  expectedCloseDate: date("expected_close_date", { mode: "string" }),
+  description: text("description"),
+  status: text("status", { enum: ["open", "won", "lost"] })
+    .notNull()
+    .default("open"),
+  closedAt: ts("closed_at"),
+  stageChangedAt: ts("stage_changed_at").notNull().defaultNow(),
+  position: doublePrecision("position").notNull().default(0),
+  archivedAt: ts("archived_at"),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+export const dealEvents = pgTable("deal_events", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  dealId: uuid("deal_id").notNull(),
+  type: text("type", { enum: ["created", "moved", "updated", "comment", "archived", "restored"] }).notNull(),
+  body: text("body"),
+  data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
+  actorUserId: uuid("actor_user_id"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
 export const allTables = {
   tenants,
   users,
@@ -680,4 +750,8 @@ export const allTables = {
   integrationSyncs,
   crmCustomerRefs,
   crmEventHooks,
+  pipelines,
+  pipelineStages,
+  deals,
+  dealEvents,
 };

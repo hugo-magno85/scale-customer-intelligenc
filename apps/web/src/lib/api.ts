@@ -42,7 +42,9 @@ export async function api<T>(
     headers.set("content-type", "application/json");
     body = JSON.stringify(init.json);
   }
-  const res = await fetch(`${BASE}/v1${path}`, { ...init, headers, body, credentials: "include" });
+  // Com corpo JSON e sem método explícito, o padrão é POST (GET não aceita corpo)
+  const method = init.method ?? (init.json !== undefined ? "POST" : undefined);
+  const res = await fetch(`${BASE}/v1${path}`, { ...init, method, headers, body, credentials: "include" });
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

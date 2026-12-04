@@ -1,0 +1,803 @@
+"use client";
+
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import type { Board, Customer, Deal, Pipeline, PipelineStage, TenantMember } from "@sci/contracts";
+import { CalendarClock, Plus, Settings2, X } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
+import { DealDrawer } from "@/components/deal-drawer";
+import { HealthBadge } from "@/components/health";
+import { Button, Empty, ErrorText, Input, PageHeader } from "@/components/ui";
+import { api, formatBRL } from "@/lib/api";
+import { useSession } from "@/lib/session";
+import { useApi } from "@/lib/use-api";
+
+const PIPE_KEY = "sci.funil";
+
+export default function FunilPage() {
+  return (
+    <Suspense fallback={null}>
+      <Funil />
+    </Suspense>
+  );
+}
+
+function Funil() {
+  const { can } = useSession();
+  const canManage = can("customers.manage");
+  const params = useSearchParams();
+  const pipes = useApi<Pipeline[]>("/pipelines");
+  const members = useApi<TenantMember[]>(can("users.read") ? "/members" : null);
+  const [pipeId, setPipeId] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [board, setBoard] = useState<Board | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(params.get("negocio"));
+  const [dialog, setDialog] = useState<"pipeline" | "stages" | "deal" | null>(null);
+  const [newDealStage, setNewDealStage] = useState<string | null>(null);
+
+  // Funil escolhido: o último usado neste navegador, senão o primeiro
+  useEffect(() => {
+    if (!pipes.data?.length) return;
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem(PIPE_KEY);
+    } catch {
+      /* sem armazenamento: usa o primeiro */
+    }
+    const fromLink = params.get("funil");
+    setPipeId((cur) =>
+      cur && pipes.data!.some((p) => p.id === cur)
+        ? cur
+        : fromLink && pipes.data!.some((p) => p.id === fromLink)
+          ? fromLink
+          : saved && pipes.data!.some((p) => p.id === saved)
+            ? saved
+            : pipes.data![0]!.id,
+    );
+  }, [pipes.data, params]);
+
+  const loadBoard = async () => {
+    if (!pipeId) return;
+    try {
+      const qs = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
+      setBoard(await api<Board>(`/pipelines/${pipeId}/board${qs}`));
+      setErr(null);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+  useEffect(() => {
+    const t = setTimeout(() => void loadBoard(), q ? 250 : 0);
+    return () => clearTimeout(t);
+  }, [pipeId, q]);
+
+  function choose(id: string) {
+    setPipeId(id);
+    try {
+      localStorage.setItem(PIPE_KEY, id);
+    } catch {
+      /* ignora */
+    }
+  }
+
+  if (pipes.error) return <ErrorText>{pipes.error}</ErrorText>;
+  if (!pipes.data) return <p className="text-sm text-ink-soft">Carregando…</p>;
+
+  return (
+    <>
+      <PageHeader
+        title="Funil de negócios"
+        subtitle="Cada card é um negócio ligado a uma empresa da carteira. Arraste entre as etapas para avançar."
+        actions={
+          pipes.data.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Funil"
+                className="h-10 rounded-control border border-line bg-white px-3 text-sm"
+                value={pipeId ?? ""}
+                onChange={(e) => choose(e.target.value)}
+              >
+                {pipes.data.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.openDeals})
+                  </option>
+                ))}
+              </select>
+              <input
+                type="search"
+                placeholder="Buscar negócio ou empresa"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                className="h-10 w-56 rounded-control border border-line bg-white px-3 text-sm"
+              />
+              {canManage && (
+                <>
+                  <Button variant="ghost" onClick={() => setDialog("stages")} aria-label="Etapas do funil">
+                    <Settings2 size={15} /> Etapas
+                  </Button>
+                  <Button variant="ghost" onClick={() => setDialog("pipeline")}>
+                    <Plus size={15} /> Funil
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      setNewDealStage(null);
+                      setDialog("deal");
+                    }}
+                  >
+                    <Plus size={15} /> Negócio
+                  </Button>
+                </>
+              )}
+            </div>
+          )
+        }
+      />
+      {err && <ErrorText>{err}</ErrorText>}
+
+      {pipes.data.length === 0 ? (
+        <Empty title="Nenhum funil criado ainda">
+          {canManage ? (
+            <>
+              Crie o primeiro funil (por exemplo, Renovação ou Expansão) com as etapas da sua operação.
+              <div className="mt-4">
+                <Button onClick={() => setDialog("pipeline")}>
+                  <Plus size={15} /> Criar funil
+                </Button>
+              </div>
+            </>
+          ) : (
+            "Peça a um gestor para criar o funil."
+          )}
+        </Empty>
+      ) : (
+        board && (
+          <BoardView
+            board={board}
+            setBoard={setBoard}
+            canManage={canManage}
+            onOpen={setOpen}
+            onNew={(stageId) => {
+              setNewDealStage(stageId);
+              setDialog("deal");
+            }}
+            onError={(m) => {
+              // recarrega o quadro real e só então mostra o erro (o recarregamento limpa a mensagem)
+              void loadBoard().then(() => setErr(m));
+            }}
+          />
+        )
+      )}
+
+      {open && board && (
+        <DealDrawer
+          dealId={open}
+          pipeline={board.pipeline}
+          members={members.data}
+          canManage={canManage}
+          onClose={() => setOpen(null)}
+          onChanged={() => void loadBoard()}
+        />
+      )}
+      {dialog === "pipeline" && (
+        <NewPipeline
+          onClose={() => setDialog(null)}
+          onCreated={async (p) => {
+            setDialog(null);
+            await pipes.reload();
+            choose(p.id);
+          }}
+        />
+      )}
+      {dialog === "stages" && board && (
+        <StagesDialog
+          pipeline={board.pipeline}
+          onClose={() => setDialog(null)}
+          onChanged={async () => {
+            await pipes.reload();
+            await loadBoard();
+          }}
+        />
+      )}
+      {dialog === "deal" && board && (
+        <NewDeal
+          pipeline={board.pipeline}
+          stageId={newDealStage ?? board.pipeline.stages[0]?.id ?? ""}
+          onClose={() => setDialog(null)}
+          onCreated={async (d) => {
+            setDialog(null);
+            await loadBoard();
+            setOpen(d.id);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+// Quadro ---------------------------------------------------------------------------
+function BoardView({
+  board,
+  setBoard,
+  canManage,
+  onOpen,
+  onNew,
+  onError,
+}: {
+  board: Board;
+  setBoard: (b: Board) => void;
+  canManage: boolean;
+  onOpen: (id: string) => void;
+  onNew: (stageId: string) => void;
+  onError: (msg: string) => void;
+}) {
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor),
+  );
+  const [dragging, setDragging] = useState<Deal | null>(null);
+  const byStage = useMemo(() => {
+    const m = new Map<string, Deal[]>();
+    for (const s of board.pipeline.stages) m.set(s.id, []);
+    for (const d of board.deals) m.get(d.stageId)?.push(d);
+    for (const list of m.values()) list.sort((a, b) => a.position - b.position);
+    return m;
+  }, [board]);
+
+  async function onDragEnd(e: DragEndEvent) {
+    setDragging(null);
+    const deal = board.deals.find((d) => d.id === e.active.id);
+    const over = e.over?.id ? String(e.over.id) : null;
+    if (!deal || !over) return;
+    let stageId: string;
+    let position: number;
+    if (over.startsWith("stage:")) {
+      // solto na coluna: vai para o fim
+      stageId = over.slice(6);
+      const list = (byStage.get(stageId) ?? []).filter((d) => d.id !== deal.id);
+      position = list.length ? list[list.length - 1]!.position + 1024 : 1024;
+    } else {
+      // solto sobre um card: entra antes dele
+      const target = board.deals.find((d) => d.id === over);
+      if (!target || target.id === deal.id) return;
+      stageId = target.stageId;
+      const list = (byStage.get(stageId) ?? []).filter((d) => d.id !== deal.id);
+      const i = list.findIndex((d) => d.id === target.id);
+      const prev = list[i - 1];
+      position = prev ? (prev.position + target.position) / 2 : target.position - 1024;
+    }
+    if (stageId === deal.stageId && position === deal.position) return;
+    const kind = board.pipeline.stages.find((s) => s.id === stageId)?.kind ?? "open";
+    // atualização otimista
+    setBoard({
+      ...board,
+      deals: board.deals.map((d) => (d.id === deal.id ? { ...d, stageId, position, status: kind } : d)),
+    });
+    try {
+      await api(`/deals/${deal.id}/move`, { json: { stageId, position } });
+    } catch (err) {
+      onError((err as Error).message);
+    }
+  }
+
+  return (
+    <DndContext
+      sensors={sensors}
+      onDragStart={(e) => setDragging(board.deals.find((d) => d.id === e.active.id) ?? null)}
+      onDragCancel={() => setDragging(null)}
+      onDragEnd={(e) => void onDragEnd(e)}
+    >
+      <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-4">
+        {board.pipeline.stages.map((s) => (
+          <Column
+            key={s.id}
+            stage={s}
+            deals={byStage.get(s.id) ?? []}
+            canManage={canManage}
+            onOpen={onOpen}
+            onNew={() => onNew(s.id)}
+          />
+        ))}
+      </div>
+      <DragOverlay>{dragging && <CardView deal={dragging} overlay />}</DragOverlay>
+    </DndContext>
+  );
+}
+
+function Column({
+  stage,
+  deals,
+  canManage,
+  onOpen,
+  onNew,
+}: {
+  stage: PipelineStage;
+  deals: Deal[];
+  canManage: boolean;
+  onOpen: (id: string) => void;
+  onNew: () => void;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: `stage:${stage.id}`, disabled: !canManage });
+  const total = deals.reduce((a, d) => a + (d.amountCents ?? 0), 0);
+  return (
+    <section
+      ref={setNodeRef}
+      aria-label={`Etapa ${stage.name}`}
+      className={`flex w-72 shrink-0 flex-col rounded-card border bg-canvas ${isOver ? "border-ink" : "border-line"}`}
+    >
+      <header
+        className="border-b border-line px-3 py-2.5"
+        style={{ boxShadow: `inset 0 3px 0 ${stage.color}` }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="truncate text-sm font-semibold">{stage.name}</h2>
+          <span className="text-xs text-ink-soft">{deals.length}</span>
+        </div>
+        <div className="text-xs text-ink-soft">
+          {total ? formatBRL(total) : "—"}
+          {stage.kind !== "open" && ` · ${stage.kind === "won" ? "ganho" : "perdido"}`}
+        </div>
+      </header>
+      <div className="flex min-h-24 flex-1 flex-col gap-2 p-2">
+        {deals.map((d) => (
+          <DraggableCard key={d.id} deal={d} canManage={canManage} onOpen={() => onOpen(d.id)} />
+        ))}
+        {canManage && stage.kind === "open" && (
+          <button
+            onClick={onNew}
+            className="mt-auto flex items-center gap-1.5 rounded-control px-2 py-1.5 text-xs text-ink-soft hover:bg-white hover:text-ink"
+          >
+            <Plus size={13} /> Adicionar negócio
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function DraggableCard({ deal, canManage, onOpen }: { deal: Deal; canManage: boolean; onOpen: () => void }) {
+  const drag = useDraggable({ id: deal.id, disabled: !canManage });
+  const drop = useDroppable({ id: deal.id, disabled: !canManage });
+  return (
+    <div
+      ref={(el) => {
+        drag.setNodeRef(el);
+        drop.setNodeRef(el);
+      }}
+      {...drag.attributes}
+      {...drag.listeners}
+      className={`${drag.isDragging ? "opacity-40" : ""} ${drop.isOver && !drag.isDragging ? "border-t-2 border-ink pt-1" : ""}`}
+    >
+      <CardView deal={deal} onOpen={onOpen} />
+    </div>
+  );
+}
+
+function CardView({ deal, onOpen, overlay }: { deal: Deal; onOpen?: () => void; overlay?: boolean }) {
+  const late =
+    deal.status === "open" &&
+    deal.expectedCloseDate &&
+    deal.expectedCloseDate < new Date().toISOString().slice(0, 10);
+  return (
+    <article
+      onClick={onOpen}
+      onKeyDown={(e) => e.key === "Enter" && onOpen?.()}
+      className={`cursor-pointer rounded-control border border-line bg-white p-3 text-sm hover:border-ink ${overlay ? "rotate-1 shadow-lg" : ""}`}
+      aria-label={`Abrir negócio ${deal.title}`}
+    >
+      <div className="font-medium leading-snug">{deal.title}</div>
+      <div className="mt-0.5 truncate text-xs text-ink-soft">{deal.customerName}</div>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5">
+        <HealthBadge value={deal.customerHealth} />
+        {deal.amountCents != null && (
+          <span className="text-xs font-medium">{formatBRL(deal.amountCents)}</span>
+        )}
+      </div>
+      <div className="mt-2 flex items-center justify-between text-[11px] text-ink-soft">
+        <span>{deal.ownerName ?? "Sem responsável"}</span>
+        {deal.expectedCloseDate && (
+          <span className={`flex items-center gap-1 ${late ? "font-medium text-risk" : ""}`}>
+            <CalendarClock size={11} aria-hidden />
+            {new Date(`${deal.expectedCloseDate}T12:00:00`).toLocaleDateString("pt-BR")}
+          </span>
+        )}
+      </div>
+    </article>
+  );
+}
+
+// Diálogos -----------------------------------------------------------------------
+function Dialog({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [onClose]);
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/30 p-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="mt-16 w-full max-w-lg rounded-card border border-ink bg-white p-5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="font-display text-lg font-medium">{title}</h2>
+          <button onClick={onClose} aria-label="Fechar" className="rounded-control p-1 hover:bg-track">
+            <X size={18} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function NewPipeline({ onClose, onCreated }: { onClose: () => void; onCreated: (p: Pipeline) => void }) {
+  const [err, setErr] = useState<string | null>(null);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const open = String(f.get("stages") ?? "")
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((name) => ({ name, kind: "open" as const }));
+    const won = String(f.get("won") ?? "").trim();
+    const lost = String(f.get("lost") ?? "").trim();
+    const stages = [
+      ...open,
+      ...(won ? [{ name: won, kind: "won" as const }] : []),
+      ...(lost ? [{ name: lost, kind: "lost" as const }] : []),
+    ];
+    if (!open.length) return setErr("Informe ao menos uma etapa em andamento.");
+    try {
+      onCreated(await api<Pipeline>("/pipelines", { json: { name: f.get("name"), stages } }));
+    } catch (e2) {
+      setErr((e2 as Error).message);
+    }
+  }
+  return (
+    <Dialog title="Novo funil" onClose={onClose}>
+      <form onSubmit={(e) => void submit(e)} className="grid gap-3">
+        <Input label="Nome do funil" name="name" required maxLength={80} placeholder="Ex.: Renovação" />
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">Etapas em andamento (uma por linha, na ordem)</span>
+          <textarea
+            name="stages"
+            rows={4}
+            required
+            className="w-full rounded-control border border-ink-soft/50 px-3 py-2"
+            defaultValue={"Diagnóstico\nProposta\nNegociação"}
+          />
+        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <Input label="Etapa de ganho" name="won" defaultValue="Ganho" maxLength={60} />
+          <Input label="Etapa de perda" name="lost" defaultValue="Perdido" maxLength={60} />
+        </div>
+        <p className="text-xs text-ink-soft">Você pode renomear, reordenar e incluir etapas depois.</p>
+        {err && <ErrorText>{err}</ErrorText>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit">Criar funil</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function StagesDialog({
+  pipeline,
+  onClose,
+  onChanged,
+}: {
+  pipeline: Pipeline;
+  onClose: () => void;
+  onChanged: () => Promise<void>;
+}) {
+  const [err, setErr] = useState<string | null>(null);
+  const [name, setName] = useState(pipeline.name);
+  const [newStage, setNewStage] = useState("");
+  async function run(fn: () => Promise<unknown>) {
+    setErr(null);
+    try {
+      await fn();
+      await onChanged();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
+  return (
+    <Dialog title="Etapas do funil" onClose={onClose}>
+      <div className="grid gap-4 text-sm">
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(() => api(`/pipelines/${pipeline.id}`, { method: "PATCH", json: { name } }));
+          }}
+        >
+          <div className="flex-1">
+            <Input
+              label="Nome do funil"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={80}
+            />
+          </div>
+          <Button type="submit" variant="ghost" disabled={!name.trim() || name === pipeline.name}>
+            Renomear
+          </Button>
+        </form>
+        <ol className="grid gap-2">
+          {pipeline.stages.map((s, i) => (
+            <li
+              key={s.id}
+              className="flex flex-wrap items-center gap-2 rounded-control border border-line p-2"
+            >
+              <input
+                type="color"
+                aria-label={`Cor de ${s.name}`}
+                defaultValue={s.color}
+                onBlur={(e) =>
+                  e.target.value !== s.color &&
+                  void run(() =>
+                    api(`/pipeline-stages/${s.id}`, { method: "PATCH", json: { color: e.target.value } }),
+                  )
+                }
+                className="h-7 w-7 cursor-pointer rounded border border-line"
+              />
+              <input
+                aria-label="Nome da etapa"
+                defaultValue={s.name}
+                maxLength={60}
+                onBlur={(e) =>
+                  e.target.value.trim() &&
+                  e.target.value.trim() !== s.name &&
+                  void run(() =>
+                    api(`/pipeline-stages/${s.id}`, {
+                      method: "PATCH",
+                      json: { name: e.target.value.trim() },
+                    }),
+                  )
+                }
+                className="min-w-0 flex-1 rounded-control border border-line px-2 py-1"
+              />
+              <select
+                aria-label="Tipo da etapa"
+                value={s.kind}
+                onChange={(e) =>
+                  void run(() =>
+                    api(`/pipeline-stages/${s.id}`, { method: "PATCH", json: { kind: e.target.value } }),
+                  )
+                }
+                className="rounded-control border border-line px-1.5 py-1"
+              >
+                <option value="open">Em andamento</option>
+                <option value="won">Ganho</option>
+                <option value="lost">Perdido</option>
+              </select>
+              <button
+                aria-label="Subir"
+                disabled={i === 0}
+                className="px-1 disabled:opacity-30"
+                onClick={() =>
+                  void run(() =>
+                    api(`/pipeline-stages/${s.id}`, { method: "PATCH", json: { position: i - 1 } }),
+                  )
+                }
+              >
+                ↑
+              </button>
+              <button
+                aria-label="Descer"
+                disabled={i === pipeline.stages.length - 1}
+                className="px-1 disabled:opacity-30"
+                onClick={() =>
+                  void run(() =>
+                    api(`/pipeline-stages/${pipeline.stages[i + 1]!.id}`, {
+                      method: "PATCH",
+                      json: { position: i },
+                    }),
+                  )
+                }
+              >
+                ↓
+              </button>
+              <button
+                className="text-xs text-risk hover:underline"
+                onClick={() =>
+                  void run(() =>
+                    api(`/pipeline-stages/${s.id}`, { method: "PATCH", json: { archived: true } }),
+                  )
+                }
+              >
+                Remover
+              </button>
+            </li>
+          ))}
+        </ol>
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(async () => {
+              await api(`/pipelines/${pipeline.id}/stages`, { json: { name: newStage.trim() } });
+              setNewStage("");
+            });
+          }}
+        >
+          <div className="flex-1">
+            <Input
+              label="Nova etapa"
+              value={newStage}
+              onChange={(e) => setNewStage(e.target.value)}
+              maxLength={60}
+            />
+          </div>
+          <Button type="submit" variant="ghost" disabled={!newStage.trim()}>
+            <Plus size={15} /> Incluir
+          </Button>
+        </form>
+        <p className="text-xs text-ink-soft">
+          Etapas com negócios não podem ser removidas: mova os negócios antes. Negócios em etapas de ganho ou
+          perda ficam como fechados.
+        </p>
+        {err && <ErrorText>{err}</ErrorText>}
+      </div>
+    </Dialog>
+  );
+}
+
+function NewDeal({
+  pipeline,
+  stageId,
+  onClose,
+  onCreated,
+}: {
+  pipeline: Pipeline;
+  stageId: string;
+  onClose: () => void;
+  onCreated: (d: Deal) => void;
+}) {
+  const [err, setErr] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [customer, setCustomer] = useState<Customer | null>(null);
+  const found = useApi<{ items: Customer[] }>(
+    customer ? null : `/customers?limit=8${search.trim() ? `&q=${encodeURIComponent(search.trim())}` : ""}`,
+  );
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!customer) return setErr("Escolha a empresa da carteira.");
+    const f = new FormData(e.currentTarget);
+    const amount = String(f.get("amount") ?? "")
+      .replace(/\./g, "")
+      .replace(",", ".")
+      .trim();
+    try {
+      onCreated(
+        await api<Deal>("/deals", {
+          json: {
+            pipelineId: pipeline.id,
+            stageId: f.get("stage"),
+            customerId: customer.id,
+            title: f.get("title"),
+            amountCents: amount ? Math.round(Number(amount) * 100) : null,
+            expectedCloseDate: f.get("close") || null,
+          },
+        }),
+      );
+    } catch (e2) {
+      setErr((e2 as Error).message);
+    }
+  }
+  return (
+    <Dialog title="Novo negócio" onClose={onClose}>
+      <form onSubmit={(e) => void submit(e)} className="grid gap-3">
+        <div className="text-sm">
+          <span className="mb-1 block font-medium">Empresa da carteira</span>
+          {customer ? (
+            <div className="flex items-center justify-between rounded-control border border-ink px-3 py-2">
+              <span className="font-medium">{customer.name}</span>
+              <button
+                type="button"
+                className="text-xs text-ink-soft hover:underline"
+                onClick={() => setCustomer(null)}
+              >
+                Trocar
+              </button>
+            </div>
+          ) : (
+            <>
+              <input
+                autoFocus
+                type="search"
+                placeholder="Buscar empresa pelo nome"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full rounded-control border border-ink-soft/50 px-3 py-2"
+              />
+              <ul className="mt-1 max-h-48 overflow-y-auto rounded-control border border-line">
+                {found.data?.items.map((c) => (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      onClick={() => setCustomer(c)}
+                      className="w-full px-3 py-1.5 text-left hover:bg-track"
+                    >
+                      {c.name}
+                      {c.ownerName && <span className="text-xs text-ink-soft"> · {c.ownerName}</span>}
+                    </button>
+                  </li>
+                ))}
+                {found.data && !found.data.items.length && (
+                  <li className="px-3 py-2 text-xs text-ink-soft">
+                    Nenhuma empresa encontrada. Cadastre na Carteira de Clientes (ou importe do Bitrix24).
+                  </li>
+                )}
+              </ul>
+            </>
+          )}
+        </div>
+        <Input
+          label="Título do negócio"
+          name="title"
+          required
+          maxLength={160}
+          placeholder="Ex.: Renovação 2027"
+        />
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">Etapa</span>
+          <select
+            name="stage"
+            defaultValue={stageId}
+            className="w-full rounded-control border border-ink-soft/50 px-3 py-2"
+          >
+            {pipeline.stages.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <Input label="Valor (R$)" name="amount" inputMode="decimal" placeholder="Opcional" />
+          <Input label="Previsão de fechamento" name="close" type="date" />
+        </div>
+        {err && <ErrorText>{err}</ErrorText>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" disabled={!customer}>
+            Criar negócio
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

@@ -6,6 +6,7 @@ import {
   ClipboardList,
   Gauge,
   HeartPulse,
+  Kanban,
   LineChart,
   Plug,
   Radar,
@@ -40,6 +41,14 @@ export const NAV: NavItem[] = [
     permission: "customers.read",
     stage: 1,
     description: "Clientes, contatos e histórico.",
+  },
+  {
+    href: "/app/funil",
+    label: "Funil de Negócios",
+    icon: Kanban,
+    permission: "customers.read",
+    stage: 1,
+    description: "Kanban de negócios ligados às empresas da carteira.",
   },
   {
     href: "/app/calls",
