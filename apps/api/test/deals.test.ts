@@ -17,27 +17,27 @@ beforeAll(async () => {
     await s.post("/platform/tenants", {
       name: "Funil Co",
       slug: "funil-co",
-      admin: { name: "Ana", email: "ana@funil.com", password: "senha-ana-123456" },
+      admin: { name: "Ana", email: "ana@funil.com", password: "senha-da-ana-segura" },
     })
   ).json().id;
   otherTenant = (
     await s.post("/platform/tenants", {
       name: "Outra",
       slug: "outra-funil",
-      admin: { name: "Bia", email: "bia@funil2.com", password: "senha-bia-123456" },
+      admin: { name: "Bia", email: "bia@funil2.com", password: "senha-da-bia-segura" },
     })
   ).json().id;
-  admin = await login(ctx, "ana@funil.com", "senha-ana-123456");
-  other = await login(ctx, "bia@funil2.com", "senha-bia-123456");
+  admin = await login(ctx, "ana@funil.com", "senha-da-ana-segura");
+  other = await login(ctx, "bia@funil2.com", "senha-da-bia-segura");
   const a = client(ctx, admin, tenant);
   const roles = (await a.get("/roles")).json();
   await a.post("/members", {
     name: "Ivo Analista",
     email: "ivo@funil.com",
-    password: "senha-ivo-123456",
+    password: "senha-do-ivo-segura",
     roleId: roles.find((r: { systemKey: string }) => r.systemKey === "analyst").id,
   });
-  analyst = await login(ctx, "ivo@funil.com", "senha-ivo-123456");
+  analyst = await login(ctx, "ivo@funil.com", "senha-do-ivo-segura");
   customerId = (await a.post("/customers", { name: "ACME Ltda" })).json().id;
   otherCustomerId = (
     await client(ctx, other, otherTenant).post("/customers", { name: "Cliente da Outra" })
