@@ -114,6 +114,16 @@ Importa a base de clientes de um funil específico e mantém a carteira atualiza
     cadastrado, o evento é recusado.
   - O evento traz só o ID do negócio. A plataforma consulta o negócio pelo webhook de entrada e atualiza
     o cliente apenas se o negócio estiver no funil escolhido.
+- **Funil de Negócios (kanban) espelhado**: a cada importação e a cada evento, o funil escolhido aparece
+  no menu "Funil de Negócios" com as mesmas etapas do Bitrix24 (`crm.status.list`, `ENTITY_ID`
+  `DEAL_STAGE` ou `DEAL_STAGE_<id>`; ganho/perdido pela semântica `S`/`F` da etapa).
+  - Cada negócio com empresa vira um card ligado ao cliente daquela empresa, com título, etapa, valor
+    (`OPPORTUNITY`, só quando a moeda é BRL), previsão (`CLOSEDATE`), responsável e link para o Bitrix24.
+  - O CRM é a fonte: na plataforma não dá para mover, editar, arquivar nem criar cards nesse funil
+    (a API responde 409). Comentários do time são permitidos e ficam só na plataforma.
+  - Negócio que muda de etapa no Bitrix24 move o card (com registro no histórico); negócio que sai do funil
+    ou some do CRM sai do quadro. Trocar o funil da carteira arquiva o espelho anterior.
+  - Nada é escrito no Bitrix24.
 - Tabelas: `crm_customer_refs` (cliente ↔ empresa e negócio principal, RLS forçado) e `crm_event_hooks`
   (RLS habilitado, resolvido pela função `app.resolve_crm_event_hook`, SECURITY DEFINER).
 

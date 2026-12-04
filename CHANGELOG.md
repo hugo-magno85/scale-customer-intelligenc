@@ -14,6 +14,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 - Página do cliente mostra os negócios dele no funil.
 - Banco: migration 0012 (`pipelines`, `pipeline_stages`, `deals`, `deal_events`) com RLS forçado; a etapa precisa ser do mesmo funil (chave composta) e o cliente do mesmo tenant.
 - Permissões: leitura com `customers.read`, alterações com `customers.manage`.
+- Funil do Bitrix24 nos cards: o funil da carteira aparece no kanban com as etapas e os negócios do CRM, atualizado pela importação e pelos eventos do webhook.
+  - Card ligado ao cliente da empresa do negócio; valor (BRL), previsão, responsável e link "Abrir no Bitrix24".
+  - Somente leitura na plataforma (etapa e dados mudam no Bitrix24); comentários do time continuam permitidos.
+  - Banco: migration 0013 (origem do funil, da etapa e do negócio no CRM).
 
 ### Perguntas guiadas na reunião
 

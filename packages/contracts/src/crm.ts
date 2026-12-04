@@ -161,6 +161,10 @@ export const CrmCustomerSync = z.object({
   withoutCompany: z.number().int(),
   ownersUnmatched: z.array(z.string()),
   truncated: z.boolean(),
+  /** Cards do funil espelhado no kanban (criados/atualizados/retirados nesta importação). */
+  cardsCreated: z.number().int(),
+  cardsUpdated: z.number().int(),
+  cardsArchived: z.number().int(),
   error: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),

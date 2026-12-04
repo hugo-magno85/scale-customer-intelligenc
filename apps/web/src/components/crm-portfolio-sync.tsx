@@ -120,6 +120,13 @@ export function CrmPortfolioSync({ conn, onChange }: { conn: CrmConnection; onCh
               {last.companies} empresas ({last.created} novos clientes, {last.updated} atualizados
               {last.matchedExisting ? `, ${last.matchedExisting} já cadastrados` : ""}).
               {last.withoutCompany > 0 && ` ${last.withoutCompany} negócios sem empresa foram ignorados.`}
+              {(last.cardsCreated > 0 || last.cardsUpdated > 0 || last.cardsArchived > 0) && (
+                <>
+                  {" "}
+                  Funil de negócios: {last.cardsCreated} cards novos, {last.cardsUpdated} atualizados
+                  {last.cardsArchived ? `, ${last.cardsArchived} saíram do quadro` : ""}.
+                </>
+              )}
               {last.truncated && " Limite de 5.000 negócios por importação atingido."}
             </>
           )}

@@ -37,8 +37,14 @@ function dbError(err: unknown): never {
 }
 
 async function listPipelines(tx: Tx, only?: string): Promise<Pipeline[]> {
-  const ps = await tx.execute<{ id: string; name: string; position: number; open_deals: number }>(sql`
-    SELECT p.id, p.name, p.position,
+  const ps = await tx.execute<{
+    id: string;
+    name: string;
+    position: number;
+    open_deals: number;
+    connection_id: string | null;
+  }>(sql`
+    SELECT p.id, p.name, p.position, p.connection_id,
       (SELECT count(*)::int FROM deals d WHERE d.pipeline_id = p.id AND d.archived_at IS NULL AND d.status = 'open') AS open_deals
     FROM pipelines p
     WHERE p.archived_at IS NULL ${only ? sql`AND p.id = ${only}` : sql``}
@@ -61,6 +67,7 @@ async function listPipelines(tx: Tx, only?: string): Promise<Pipeline[]> {
     name: p.name,
     position: p.position,
     openDeals: Number(p.open_deals),
+    source: p.connection_id ? ("bitrix24" as const) : null,
     stages: stages.filter((s) => s.pipelineId === p.id),
   }));
 }
@@ -73,7 +80,8 @@ async function listDeals(tx: Tx, where: SQL): Promise<Deal[]> {
         ORDER BY h.created_at DESC LIMIT 1) AS customer_health,
       d.title, d.owner_user_id, u.name AS owner_name, d.amount_cents, d.expected_close_date::text,
       d.description, d.status, d.closed_at, d.stage_changed_at, d.position,
-      d.archived_at IS NOT NULL AS archived, d.created_at, d.updated_at
+      d.archived_at IS NOT NULL AS archived, d.connection_id, d.external_url, d.synced_at,
+      d.created_at, d.updated_at
     FROM deals d
     JOIN customers c ON c.id = d.customer_id
     LEFT JOIN users u ON u.id = d.owner_user_id
@@ -98,6 +106,9 @@ async function listDeals(tx: Tx, where: SQL): Promise<Deal[]> {
     stageChangedAt: iso(x.stage_changed_at)!,
     position: Number(x.position),
     archived: Boolean(x.archived),
+    source: x.connection_id ? ("bitrix24" as const) : null,
+    externalUrl: (x.external_url as string | null) ?? null,
+    syncedAt: iso(x.synced_at),
     createdAt: iso(x.created_at)!,
     updatedAt: iso(x.updated_at)!,
   }));
@@ -107,6 +118,18 @@ async function getDeal(tx: Tx, id: string) {
   const [d] = await listDeals(tx, sql`d.id = ${id}`);
   if (!d) throw notFound("Negócio");
   return d;
+}
+
+const MIRROR_MSG =
+  "Este negócio vem do Bitrix24: altere etapa e dados por lá (a plataforma atualiza sozinha)";
+
+async function mirroredPipeline(tx: Tx, pipelineId: string) {
+  const [p] = await tx
+    .select({ connectionId: pipelines.connectionId })
+    .from(pipelines)
+    .where(eq(pipelines.id, pipelineId));
+  if (!p) throw notFound("Funil");
+  return !!p.connectionId;
 }
 
 async function event(
@@ -198,6 +221,7 @@ export async function dealRoutes(base: FastifyInstance) {
       const p = await tenantTx(req, async (tx) => {
         const [pl] = await listPipelines(tx, req.params.id);
         if (!pl) throw notFound("Funil");
+        if (pl.source) throw conflict("As etapas deste funil vêm do Bitrix24");
         await tx.insert(pipelineStages).values({
           tenantId: req.tenant!.tenantId,
           pipelineId: pl.id,
@@ -227,6 +251,12 @@ export async function dealRoutes(base: FastifyInstance) {
           .where(eq(pipelineStages.id, req.params.id));
         if (!st) throw notFound("Etapa");
         const { archived, ...rest } = req.body;
+        // No funil espelhado só a cor é da plataforma; nome, tipo, ordem e existência vêm do CRM
+        if (
+          (await mirroredPipeline(tx, st.pipelineId)) &&
+          (archived !== undefined || rest.name || rest.kind || rest.position !== undefined)
+        )
+          throw conflict("As etapas deste funil vêm do Bitrix24");
         if (archived) {
           const open = await tx.execute<{ n: number }>(
             sql`SELECT count(*)::int AS n FROM deals WHERE stage_id = ${req.params.id} AND archived_at IS NULL`,
@@ -300,6 +330,8 @@ export async function dealRoutes(base: FastifyInstance) {
       const d = await tenantTx(req, async (tx) => {
         const b = req.body;
         const tenantId = req.tenant!.tenantId;
+        if (await mirroredPipeline(tx, b.pipelineId))
+          throw conflict("Crie o negócio no Bitrix24: este funil é atualizado de lá");
         // novo card vai para o topo da coluna
         const top = await tx.execute<{ p: number | null }>(
           sql`SELECT min(position) AS p FROM deals WHERE stage_id = ${b.stageId} AND archived_at IS NULL`,
@@ -365,6 +397,7 @@ export async function dealRoutes(base: FastifyInstance) {
     async (req) =>
       tenantTx(req, async (tx) => {
         const before = await getDeal(tx, req.params.id);
+        if (before.source) throw conflict(MIRROR_MSG);
         await tx.update(deals).set(req.body).where(eq(deals.id, req.params.id));
         const changed = Object.keys(req.body).filter(
           (k) => (before as Record<string, unknown>)[k] !== (req.body as Record<string, unknown>)[k],
@@ -391,6 +424,7 @@ export async function dealRoutes(base: FastifyInstance) {
       tenantTx(req, async (tx) => {
         const before = await getDeal(tx, req.params.id);
         if (before.archived) throw conflict("Negócio arquivado não pode ser movido");
+        if (before.source && before.stageId !== req.body.stageId) throw conflict(MIRROR_MSG);
         await tx
           .update(deals)
           .set({ stageId: req.body.stageId, position: req.body.position })
@@ -452,6 +486,7 @@ export async function dealRoutes(base: FastifyInstance) {
       tenantTx(req, async (tx) => {
         const d = await getDeal(tx, req.params.id);
         if (d.archived === req.body.archived) return d;
+        if (d.source) throw conflict(MIRROR_MSG);
         await tx
           .update(deals)
           .set({ archivedAt: req.body.archived ? new Date().toISOString() : null })

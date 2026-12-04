@@ -12,7 +12,7 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import type { Board, Customer, Deal, Pipeline, PipelineStage, TenantMember } from "@sci/contracts";
-import { CalendarClock, Plus, Settings2, X } from "lucide-react";
+import { CalendarClock, Plus, RefreshCw, Settings2, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { DealDrawer } from "@/components/deal-drawer";
@@ -93,6 +93,8 @@ function Funil() {
 
   if (pipes.error) return <ErrorText>{pipes.error}</ErrorText>;
   if (!pipes.data) return <p className="text-sm text-ink-soft">Carregando…</p>;
+  // Funil espelhado do Bitrix24: etapa, dados e cards vêm do CRM; aqui só leitura e comentários
+  const mirrored = board?.pipeline.source === "bitrix24";
 
   return (
     <>
@@ -123,20 +125,24 @@ function Funil() {
               />
               {canManage && (
                 <>
-                  <Button variant="ghost" onClick={() => setDialog("stages")} aria-label="Etapas do funil">
-                    <Settings2 size={15} /> Etapas
-                  </Button>
+                  {!mirrored && (
+                    <Button variant="ghost" onClick={() => setDialog("stages")} aria-label="Etapas do funil">
+                      <Settings2 size={15} /> Etapas
+                    </Button>
+                  )}
                   <Button variant="ghost" onClick={() => setDialog("pipeline")}>
                     <Plus size={15} /> Funil
                   </Button>
-                  <Button
-                    onClick={() => {
-                      setNewDealStage(null);
-                      setDialog("deal");
-                    }}
-                  >
-                    <Plus size={15} /> Negócio
-                  </Button>
+                  {!mirrored && (
+                    <Button
+                      onClick={() => {
+                        setNewDealStage(null);
+                        setDialog("deal");
+                      }}
+                    >
+                      <Plus size={15} /> Negócio
+                    </Button>
+                  )}
                 </>
               )}
             </div>
@@ -144,6 +150,16 @@ function Funil() {
         }
       />
       {err && <ErrorText>{err}</ErrorText>}
+      {mirrored && (
+        <p className="mb-3 flex items-center gap-2 rounded-control border border-line bg-white px-3 py-2 text-xs text-ink-soft">
+          <RefreshCw size={13} aria-hidden />
+          <span>
+            <strong className="text-ink">Espelho do Bitrix24</strong> · etapas e negócios são atualizados
+            automaticamente pelo CRM. Para mover um negócio, mude a etapa no Bitrix24. Comentários do time ficam
+            aqui.
+          </span>
+        </p>
+      )}
 
       {pipes.data.length === 0 ? (
         <Empty title="Nenhum funil criado ainda">
@@ -165,7 +181,7 @@ function Funil() {
           <BoardView
             board={board}
             setBoard={setBoard}
-            canManage={canManage}
+            canManage={canManage && !mirrored}
             onOpen={setOpen}
             onNew={(stageId) => {
               setNewDealStage(stageId);
@@ -404,7 +420,10 @@ function CardView({ deal, onOpen, overlay }: { deal: Deal; onOpen?: () => void; 
         )}
       </div>
       <div className="mt-2 flex items-center justify-between text-[11px] text-ink-soft">
-        <span>{deal.ownerName ?? "Sem responsável"}</span>
+        <span>
+          {deal.ownerName ?? "Sem responsável"}
+          {deal.source === "bitrix24" && <span className="ml-1.5 rounded bg-track px-1 py-px">Bitrix24</span>}
+        </span>
         {deal.expectedCloseDate && (
           <span className={`flex items-center gap-1 ${late ? "font-medium text-risk" : ""}`}>
             <CalendarClock size={11} aria-hidden />

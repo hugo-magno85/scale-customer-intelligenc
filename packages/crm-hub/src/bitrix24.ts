@@ -104,6 +104,19 @@ export interface BitrixDeal {
   pipelineId: string | null;
   closed: boolean;
   url: string;
+  /** Valor do negócio em centavos (só quando a moeda é BRL; outra moeda não é convertida). */
+  amountCents: number | null;
+  /** Data prevista de fechamento (AAAA-MM-DD). */
+  closeDate: string | null;
+}
+
+/** Etapa de um funil do Bitrix24 (crm.status.list, ENTITY_ID DEAL_STAGE ou DEAL_STAGE_{id}). */
+export interface BitrixStage {
+  id: string;
+  name: string;
+  sort: number;
+  color: string | null;
+  kind: "open" | "won" | "lost";
 }
 
 /** Leitura de funis e negócios (importação da carteira). Docs: crm.category.list, crm.deal.list, crm.company.list, user.get. */
@@ -111,6 +124,8 @@ export interface BitrixPipelineReader {
   listPipelines(): Promise<{ id: string; name: string; isDefault: boolean }[]>;
   /** Negócios do funil, mais recentes primeiro, em páginas de 50. */
   listPipelineDeals(pipelineId: string): AsyncGenerator<BitrixDeal[]>;
+  /** Etapas do funil na ordem do Bitrix24. */
+  listStages(pipelineId: string): Promise<BitrixStage[]>;
   getDeal(id: string): Promise<BitrixDeal | null>;
   getCompanies(ids: string[]): Promise<Map<string, { id: string; name: string; url: string }>>;
   getUsers(ids: string[]): Promise<Map<string, { id: string; name: string; email: string | null }>>;
@@ -250,6 +265,11 @@ export function createBitrixClient(
     if (!/^\d{1,12}$/.test(id)) throw new CrmHttpError("ID do registro inválido", 400, false);
   };
   const OWNER_PREFIX: Record<CrmEntityType, string> = { deal: "D", lead: "L", contact: "C", company: "CO" };
+  const money = (v: string | null | undefined, currency: string | null | undefined) => {
+    if (currency && currency !== "BRL") return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
+  };
   const toDeal = (d: Record<string, string | null>): BitrixDeal => ({
     id: String(d.ID),
     title: (d.TITLE ?? "").trim() || `Negócio ${d.ID}`,
@@ -259,6 +279,8 @@ export function createBitrixClient(
     pipelineId: d.CATEGORY_ID === null || d.CATEGORY_ID === undefined ? null : String(d.CATEGORY_ID),
     closed: d.CLOSED === "Y",
     url: url("deal", String(d.ID)),
+    amountCents: money(d.OPPORTUNITY, d.CURRENCY_ID),
+    closeDate: /^\d{4}-\d{2}-\d{2}/.test(d.CLOSEDATE ?? "") ? d.CLOSEDATE!.slice(0, 10) : null,
   });
 
   const ids = (list: string[]) => [...new Set(list.filter((x) => /^\d{1,12}$/.test(x)))];
@@ -296,6 +318,9 @@ export function createBitrixClient(
               "CATEGORY_ID",
               "CLOSED",
               "DATE_MODIFY",
+              "OPPORTUNITY",
+              "CURRENCY_ID",
+              "CLOSEDATE",
             ],
             ORDER: { DATE_MODIFY: "DESC", ID: "DESC" },
             start,
@@ -304,6 +329,45 @@ export function createBitrixClient(
         yield (page.result ?? []).map(toDeal);
         start = typeof page.next === "number" && page.next > start ? page.next : undefined;
       }
+    },
+
+    async listStages(pipelineId) {
+      if (!/^\d{1,10}$/.test(pipelineId)) throw new CrmHttpError("Funil inválido", 400, false);
+      const entity = pipelineId === "0" ? "DEAL_STAGE" : `DEAL_STAGE_${pipelineId}`;
+      const rows = await call<
+        {
+          STATUS_ID: string;
+          NAME: string;
+          SORT?: string | number;
+          COLOR?: string | null;
+          SEMANTICS?: string | null;
+          EXTRA?: { SEMANTICS?: string | null; COLOR?: string | null } | null;
+        }[]
+      >("crm.status.list", { filter: { ENTITY_ID: entity }, order: { SORT: "ASC" } });
+      return (rows ?? [])
+        .map((r) => {
+          const sem = String(r.EXTRA?.SEMANTICS ?? r.SEMANTICS ?? "").toLowerCase();
+          const code = String(r.STATUS_ID);
+          // Semântica do Bitrix24 (success/failure); sem ela, as etapas finais padrão são WON e LOSE
+          const kind: BitrixStage["kind"] =
+            sem === "success" || sem === "s" || /(^|:)WON$/.test(code)
+              ? "won"
+              : sem === "failure" || sem === "f" || /(^|:)LOSE$/.test(code)
+                ? "lost"
+                : "open";
+          const color = r.EXTRA?.COLOR ?? r.COLOR ?? null;
+          return {
+            id: code,
+            name:
+              String(r.NAME ?? code)
+                .trim()
+                .slice(0, 60) || code,
+            sort: Number(r.SORT ?? 0),
+            color: color && /^#[0-9A-Fa-f]{6}$/.test(color) ? color.toLowerCase() : null,
+            kind,
+          };
+        })
+        .sort((a, b) => a.sort - b.sort);
     },
 
     async getDeal(id) {

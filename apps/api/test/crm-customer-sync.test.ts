@@ -30,6 +30,8 @@ const deal = (
   pipelineId,
   closed: false,
   url: `https://acme.bitrix24.com.br/crm/deal/details/${id}/`,
+  amountCents: Number(id) * 1000,
+  closeDate: "2027-01-31",
 });
 
 /** Bitrix24 simulado: funil 3 com negócios (mais recentes primeiro), empresas e usuários. */
@@ -51,6 +53,12 @@ const bitrix = {
 };
 const reader = (): BitrixPipelineReader => ({
   listPipelines: async () => [{ id: "3", name: "Carteira CS", isDefault: false }],
+  listStages: async () => [
+    { id: "C3:NEW", name: "Novo", sort: 10, color: null, kind: "open" },
+    { id: "C3:PREPARATION", name: "Proposta", sort: 20, color: "#ffaa00", kind: "open" },
+    { id: "C3:WON", name: "Renovado", sort: 30, color: null, kind: "won" },
+    { id: "C3:LOSE", name: "Cancelou", sort: 40, color: null, kind: "lost" },
+  ],
   async *listPipelineDeals() {
     for (const p of bitrix.pages) yield p;
   },
@@ -303,5 +311,83 @@ describe("carteira importada do Bitrix24", () => {
     expect((await z.post(`/crm/connections/${connId}/events-hook`)).statusCode).toBe(404);
     const leak = await owner<{ n: string }>("SELECT count(*) n FROM crm_customer_refs", [], other);
     expect(Number(leak[0]!.n)).toBe(0);
+  });
+});
+
+describe("funil do Bitrix24 espelhado no kanban", () => {
+  type Card = { id: string; title: string; stageId: string; status: string; amountCents: number | null };
+  const board = async () => {
+    const ps = (await a.get("/pipelines")).json() as {
+      id: string;
+      source: string | null;
+      stages: { id: string; name: string }[];
+    }[];
+    const p = ps.find((x) => x.source === "bitrix24")!;
+    const b = (await a.get(`/pipelines/${p.id}/board`)).json() as { deals: Card[] };
+    return { p, deals: b.deals };
+  };
+
+  it("cada negócio com empresa vira um card ligado ao cliente, com etapa e valor do CRM", async () => {
+    const r = await syncPipelineCustomers(deps(), {
+      tenantId: tenant,
+      connectionId: connId,
+      requestedBy: null,
+    });
+    expect(r.status).toBe("succeeded");
+    const { p, deals } = await board();
+    expect(p.stages.map((s) => s.name)).toEqual(["Novo", "Proposta", "Renovado", "Cancelou"]);
+    // 50, 49, 40, 39 (o 48 não tem empresa); o 60 veio por evento e não está mais na lista → arquivado
+    expect(deals.map((d) => d.title).sort()).toEqual(
+      ["Negócio 39", "Negócio 40", "Negócio 49", "Negócio 50"].sort(),
+    );
+    const d50 = deals.find((d) => d.title === "Negócio 50")!;
+    expect(d50).toMatchObject({ amountCents: 50000, status: "open", stageId: p.stages[0]!.id });
+    expect(r.summary!.cardsArchived).toBe(1);
+  });
+
+  it("card espelhado: etapa e dados só mudam no CRM; comentário do time é permitido", async () => {
+    const { p, deals } = await board();
+    const d50 = deals.find((d) => d.title === "Negócio 50")!;
+    expect(
+      (await a.post(`/deals/${d50.id}/move`, { stageId: p.stages[1]!.id, position: 1 })).statusCode,
+    ).toBe(409);
+    expect((await a.patch(`/deals/${d50.id}`, { title: "Outro" })).statusCode).toBe(409);
+    expect(
+      (
+        await a.post("/deals", {
+          pipelineId: p.id,
+          stageId: p.stages[0]!.id,
+          customerId: (await owner<{ id: string }>("SELECT id FROM customers LIMIT 1"))[0]!.id,
+          title: "Manual",
+        })
+      ).statusCode,
+    ).toBe(409);
+    expect((await a.post(`/deals/${d50.id}/comments`, { text: "Ligar na segunda" })).statusCode).toBe(201);
+  });
+
+  it("negócio que avança no CRM move o card; o que sai do funil sai do quadro", async () => {
+    bitrix.pages[0]![0] = { ...deal("50", "7", "1"), stage: "C3:WON" };
+    bitrix.extra.set("39", deal("39", "9", null, "0"));
+    bitrix.pages[1] = bitrix.pages[1]!.filter((d) => d.id !== "39");
+    expect(await applyDealEvent(deps(), { tenantId: tenant, connectionId: connId, dealId: "50" })).toBe(
+      "applied",
+    );
+    expect(await applyDealEvent(deps(), { tenantId: tenant, connectionId: connId, dealId: "39" })).toBe(
+      "ignored",
+    );
+    const { deals } = await board();
+    expect(deals.find((d) => d.title === "Negócio 50")).toMatchObject({ status: "won" });
+    expect(deals.some((d) => d.title === "Negócio 39")).toBe(false);
+    const d50 = deals.find((d) => d.title === "Negócio 50")!;
+    const ev = (await a.get(`/deals/${d50.id}`)).json().events as {
+      type: string;
+      data: Record<string, unknown>;
+    }[];
+    expect(ev[0]).toMatchObject({ type: "moved", data: { toName: "Renovado", source: "bitrix24" } });
+  });
+
+  it("outro tenant não vê o funil espelhado", async () => {
+    const z = client(ctx, await login(ctx, "ze@outra.com", "senha-do-ze-segura"), other);
+    expect((await z.get("/pipelines")).json()).toEqual([]);
   });
 });

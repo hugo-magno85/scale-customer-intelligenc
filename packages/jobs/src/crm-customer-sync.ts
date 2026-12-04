@@ -17,11 +17,13 @@ import {
   type Tx,
 } from "@sci/db";
 import { decryptSecret, type Keyring } from "@sci/security";
+import { archiveCards, customersByCompany, ensureMirror, upsertCard } from "./crm-deal-mirror.js";
 
 /**
  * Carteira importada do CRM (Bitrix24): cada empresa dos negócios do funil escolhido vira um cliente,
  * com o negócio mais recente como "negócio principal". O responsável do negócio vira o responsável
- * do cliente quando o e-mail dele é de um membro do tenant. Receita não é importada.
+ * do cliente quando o e-mail dele é de um membro do tenant. Receita do cliente não é importada.
+ * O funil também é espelhado no kanban: cada negócio com empresa vira um card (com o valor do negócio).
  *
  * Nenhuma chamada ao CRM acontece dentro de transação. Nada é escrito no CRM.
  */
@@ -42,6 +44,9 @@ export interface CustomerSyncSummary {
   withoutCompany: number;
   ownersUnmatched: string[];
   truncated: boolean;
+  cardsCreated: number;
+  cardsUpdated: number;
+  cardsArchived: number;
 }
 
 /** Limite por sincronização (100 páginas de 50 negócios). */
@@ -61,6 +66,7 @@ interface ConnCtx {
   tenantId: string;
   connectionId: string;
   pipelineId: string;
+  pipelineName: string | null;
   reader: BitrixPipelineReader;
 }
 
@@ -83,7 +89,13 @@ async function loadConnection(
   if (!deps.keyring) throw new CustomerSyncError("Cofre de credenciais não configurado", "not_ready");
   const secret = decryptSecret(conn.encryptedCredentials, deps.keyring, tenantId);
   const reader = (deps.reader ?? bitrixPipelineReader)(secret, conn.externalAccountId);
-  return { tenantId, connectionId, pipelineId: settings.syncPipelineId, reader };
+  return {
+    tenantId,
+    connectionId,
+    pipelineId: settings.syncPipelineId,
+    pipelineName: settings.syncPipelineName,
+    reader,
+  };
 }
 
 /** E-mail (minúsculo) → usuário, só membros ativos do tenant. */
@@ -226,11 +238,17 @@ export async function syncPipelineCustomers(
     withoutCompany: 0,
     ownersUnmatched: [],
     truncated: false,
+    cardsCreated: 0,
+    cardsUpdated: 0,
+    cardsArchived: 0,
   };
   const unmatched = new Set<string>();
   const seen = new Set<string>();
+  const seenDeals = new Set<string>();
   try {
     const members = await deps.database.withContext(tenant, membersByEmail);
+    const stages = await ctx.reader.listStages(ctx.pipelineId);
+    const mirror = await deps.database.withContext(tenant, (tx) => ensureMirror(tx, ctx, stages));
     for await (const page of ctx.reader.listPipelineDeals(ctx.pipelineId)) {
       if (summary.deals >= MAX_DEALS) {
         summary.truncated = true;
@@ -248,24 +266,59 @@ export async function syncPipelineCustomers(
         return true;
       });
       if (!fresh.length) continue;
-      const companies = await ctx.reader.getCompanies(fresh.map((d) => d.companyId!));
-      const owners = await ctx.reader.getUsers(fresh.map((d) => d.ownerId).filter((x): x is string => !!x));
+      const withCompany = page.filter((d) => d.companyId);
+      const companies = fresh.length
+        ? await ctx.reader.getCompanies(fresh.map((d) => d.companyId!))
+        : new Map<string, { id: string; name: string; url: string }>();
+      const owners = await ctx.reader.getUsers(
+        withCompany.map((d) => d.ownerId).filter((x): x is string => !!x),
+      );
+      const ownerOf = (d: BitrixDeal) => {
+        const owner = d.ownerId ? (owners.get(d.ownerId) ?? null) : null;
+        const ownerUserId = owner?.email ? (members.get(owner.email) ?? null) : null;
+        if (owner && !ownerUserId) unmatched.add(owner.email ? `${owner.name} (${owner.email})` : owner.name);
+        return { owner, ownerUserId };
+      };
       await deps.database.withContext(tenant, async (tx) => {
         for (const d of fresh) {
           const company = companies.get(d.companyId!);
           if (!company) continue;
-          const owner = d.ownerId ? (owners.get(d.ownerId) ?? null) : null;
-          const ownerUserId = owner?.email ? (members.get(owner.email) ?? null) : null;
-          if (owner && !ownerUserId)
-            unmatched.add(owner.email ? `${owner.name} (${owner.email})` : owner.name);
+          const { owner, ownerUserId } = ownerOf(d);
           const r = await upsertCustomer(tx, ctx, d, company, owner, ownerUserId);
           summary.companies++;
           if (r === "created") summary.created++;
           else if (r === "updated") summary.updated++;
           else summary.matchedExisting++;
         }
+        // Cards do kanban: todos os negócios do funil com empresa (não só o principal)
+        const byCompany = await customersByCompany(
+          tx,
+          ctx.connectionId,
+          withCompany.map((d) => d.companyId!),
+        );
+        for (const d of withCompany) {
+          const customerId = byCompany.get(d.companyId!);
+          if (!customerId) continue;
+          seenDeals.add(d.id);
+          // a lista vem do mais recente para o mais antigo: os mais recentes ficam no topo
+          const r = await upsertCard(
+            tx,
+            ctx,
+            mirror,
+            d,
+            customerId,
+            ownerOf(d).ownerUserId,
+            seenDeals.size * 1024,
+          );
+          if (r === "created") summary.cardsCreated++;
+          else if (r === "updated") summary.cardsUpdated++;
+        }
       });
     }
+    if (!summary.truncated)
+      summary.cardsArchived = await deps.database.withContext(tenant, (tx) =>
+        archiveCards(tx, ctx, { pipelineId: mirror.pipelineId, keepExternalIds: seenDeals }),
+      );
     summary.ownersUnmatched = [...unmatched].slice(0, 30);
     await deps.database.withContext(tenant, (tx) =>
       tx
@@ -298,17 +351,27 @@ export async function applyDealEvent(
   req: { tenantId: string; connectionId: string; dealId: string },
 ): Promise<"applied" | "ignored" | "no_company" | "not_found"> {
   const ctx = await loadConnection(deps, req.tenantId, req.connectionId);
+  const tenant = { tenantId: req.tenantId, userId: null };
   const deal = await ctx.reader.getDeal(req.dealId);
-  if (!deal) return "not_found";
-  if (deal.pipelineId !== ctx.pipelineId) return "ignored";
+  if (!deal || deal.pipelineId !== ctx.pipelineId) {
+    // saiu do funil da carteira (ou foi excluído): o card sai do quadro
+    await deps.database.withContext(tenant, (tx) => archiveCards(tx, ctx, { externalId: req.dealId }));
+    return deal ? "ignored" : "not_found";
+  }
   if (!deal.companyId) return "no_company";
   const company = (await ctx.reader.getCompanies([deal.companyId])).get(deal.companyId);
   if (!company) return "no_company";
   const owner = deal.ownerId ? ((await ctx.reader.getUsers([deal.ownerId])).get(deal.ownerId) ?? null) : null;
-  await deps.database.withContext({ tenantId: req.tenantId, userId: null }, async (tx) => {
+  const stages = await ctx.reader.listStages(ctx.pipelineId);
+  await deps.database.withContext(tenant, async (tx) => {
     const members = await membersByEmail(tx);
     const ownerUserId = owner?.email ? (members.get(owner.email) ?? null) : null;
     await upsertCustomer(tx, ctx, deal, company, owner, ownerUserId);
+    const mirror = await ensureMirror(tx, ctx, stages);
+    const customerId = (await customersByCompany(tx, ctx.connectionId, [deal.companyId!])).get(
+      deal.companyId!,
+    );
+    if (customerId) await upsertCard(tx, ctx, mirror, deal, customerId, ownerUserId);
   });
   return "applied";
 }

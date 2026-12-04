@@ -24,9 +24,13 @@ export const PipelineStage = z.object({
 });
 export type PipelineStage = z.infer<typeof PipelineStage>;
 
+/** Origem do funil/negócio: null = criado na plataforma; "bitrix24" = espelho do CRM. */
+export const DealSource = z.enum(["bitrix24"]).nullable();
+
 export const Pipeline = z.object({
   id: Uuid,
   name: z.string(),
+  source: DealSource,
   position: z.number().int(),
   stages: z.array(PipelineStage),
   openDeals: z.number().int(),
@@ -77,6 +81,10 @@ export const Deal = z.object({
   stageChangedAt: z.string(),
   position: z.number(),
   archived: z.boolean(),
+  source: DealSource,
+  /** Link do negócio no CRM (quando espelhado). */
+  externalUrl: z.string().nullable(),
+  syncedAt: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

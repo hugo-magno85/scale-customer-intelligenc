@@ -290,6 +290,30 @@ describe("Bitrix24 — leitura do funil (importação da carteira)", () => {
     expect(calls[0]!.body).toEqual({ entityTypeId: 2 });
   });
 
+  it("etapas do funil com a semântica de ganho/perdido do Bitrix24", async () => {
+    const { c, calls } = client({
+      "crm.status.list": {
+        body: {
+          result: [
+            { STATUS_ID: "C3:NEW", NAME: "Novo", SORT: "10", EXTRA: { SEMANTICS: null, COLOR: "#39A8EF" } },
+            { STATUS_ID: "C3:WON", NAME: "Renovado", SORT: "60", EXTRA: { SEMANTICS: "S" } },
+            { STATUS_ID: "C3:LOSE", NAME: "Cancelou", SORT: "70", SEMANTICS: "F" },
+            { STATUS_ID: "C3:1", NAME: "Sem resposta", SORT: "80", EXTRA: { SEMANTICS: "F" } },
+          ],
+        },
+      },
+    });
+    const st = await c.listStages("3");
+    expect(st.map((s) => [s.id, s.name, s.kind])).toEqual([
+      ["C3:NEW", "Novo", "open"],
+      ["C3:WON", "Renovado", "won"],
+      ["C3:LOSE", "Cancelou", "lost"],
+      ["C3:1", "Sem resposta", "lost"],
+    ]);
+    expect(calls[0]!.body).toMatchObject({ filter: { ENTITY_ID: "DEAL_STAGE_3" } });
+    await expect(c.listStages("3; DROP")).rejects.toThrow();
+  });
+
   it("pagina os negócios do funil pelo campo next", async () => {
     const d = (id: string, company: string) => ({
       ID: id,

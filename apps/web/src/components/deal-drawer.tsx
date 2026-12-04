@@ -85,6 +85,9 @@ export function DealDrawer({
   }
 
   const stageName = (id: unknown) => pipeline.stages.find((s) => s.id === id)?.name;
+  // Negócio espelhado do Bitrix24: etapa e dados vêm do CRM; comentários continuam aqui
+  const mirrored = deal?.source === "bitrix24";
+  const canEdit = canManage && !mirrored;
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-ink/30" onClick={onClose}>
@@ -133,7 +136,7 @@ export function DealDrawer({
                 <select
                   className="rounded-control border border-line bg-white px-2 py-1.5"
                   value={deal.stageId}
-                  disabled={!canManage || deal.archived}
+                  disabled={!canEdit || deal.archived}
                   onChange={(e) =>
                     void run(() =>
                       api(`/deals/${dealId}/move`, {
@@ -151,8 +154,27 @@ export function DealDrawer({
               </label>
             </div>
 
+            {mirrored && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-line px-3 py-2 text-xs text-ink-soft">
+                <span>
+                  Vem do Bitrix24: etapa, valor, previsão e responsável são atualizados pelo CRM
+                  {deal.syncedAt && ` (última atualização ${new Date(deal.syncedAt).toLocaleString("pt-BR")})`}.
+                </span>
+                {deal.externalUrl && (
+                  <a
+                    href={deal.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-ink underline-offset-2 hover:underline"
+                  >
+                    Abrir no Bitrix24 <ExternalLink size={12} aria-hidden />
+                  </a>
+                )}
+              </div>
+            )}
+
             <form key={deal.updatedAt} onSubmit={(e) => void save(e)} className="grid gap-3">
-              <Input label="Título" name="title" defaultValue={deal.title} required disabled={!canManage} />
+              <Input label="Título" name="title" defaultValue={deal.title} required disabled={!canEdit} />
               <div className="grid grid-cols-2 gap-3">
                 <Input
                   label="Valor (R$)"
@@ -161,14 +183,14 @@ export function DealDrawer({
                   defaultValue={
                     deal.amountCents == null ? "" : (deal.amountCents / 100).toFixed(2).replace(".", ",")
                   }
-                  disabled={!canManage}
+                  disabled={!canEdit}
                 />
                 <Input
                   label="Previsão de fechamento"
                   name="close"
                   type="date"
                   defaultValue={deal.expectedCloseDate ?? ""}
-                  disabled={!canManage}
+                  disabled={!canEdit}
                 />
               </div>
               {members ? (
@@ -177,7 +199,7 @@ export function DealDrawer({
                   <select
                     name="owner"
                     defaultValue={deal.ownerUserId ?? ""}
-                    disabled={!canManage}
+                    disabled={!canEdit}
                     className="w-full rounded-control border border-ink-soft/50 bg-white px-3 py-2"
                   >
                     <option value="">Sem responsável</option>
@@ -201,11 +223,11 @@ export function DealDrawer({
                   name="description"
                   rows={3}
                   defaultValue={deal.description ?? ""}
-                  disabled={!canManage}
+                  disabled={!canEdit}
                   className="w-full rounded-control border border-ink-soft/50 bg-white px-3 py-2"
                 />
               </label>
-              {canManage && (
+              {canEdit && (
                 <div className="flex flex-wrap gap-2">
                   <Button type="submit">Salvar</Button>
                   <Button
@@ -257,7 +279,7 @@ export function DealDrawer({
                 {deal.events.map((ev) => (
                   <li key={ev.id} className="border-l-2 border-line pl-3">
                     <div className="text-xs text-ink-soft">
-                      {ev.actorName ?? "Sistema"} · {new Date(ev.createdAt).toLocaleString("pt-BR")}
+                      {ev.actorName ?? (ev.data.source === "bitrix24" ? "Bitrix24" : "Sistema")} · {new Date(ev.createdAt).toLocaleString("pt-BR")}
                     </div>
                     {ev.type === "comment" && <p className="whitespace-pre-wrap">{ev.body}</p>}
                     {ev.type === "created" && (
@@ -278,7 +300,9 @@ export function DealDrawer({
                         .
                       </p>
                     )}
-                    {ev.type === "archived" && <p>Arquivou o negócio.</p>}
+                    {ev.type === "archived" && (
+                      <p>{ev.data.reason ? `Saiu do quadro: ${String(ev.data.reason)}.` : "Arquivou o negócio."}</p>
+                    )}
                     {ev.type === "restored" && <p>Restaurou o negócio.</p>}
                   </li>
                 ))}
