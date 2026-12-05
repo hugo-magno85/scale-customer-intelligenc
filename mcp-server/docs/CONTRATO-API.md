@@ -133,24 +133,41 @@ Limitações conhecidas do perfil `scale-ci`, que viram erros explicativos e nun
 - `atualizar_tarefa` não altera a descrição nem o cliente.
 - Funis espelhados do CRM (`readOnly`) não aceitam escrita.
 
-## C. O que o sistema ainda precisa oferecer
+## C. Credencial do Scale Customer Intelligence e o que ainda falta
 
-### Scale Customer Intelligence
+### Chave de serviço (disponível)
 
-Hoje a API aceita apenas **token de sessão de usuário** (cookie ou Bearer). Esse token expira conforme
-`SESSION_TTL_HOURS` e está ligado a uma pessoa. Para o MCP rodar de forma contínua e segura, é
-necessário **um destes**, a ser implementado **com autorização**:
+O SCI tem **chaves de serviço por empresa**. Para criar uma:
 
-1. **Credencial de serviço por empresa** (recomendado):
-   - `Authorization: Bearer sci_svc_...`, emitida na tela de Integrações por um admin, com escopos e
-     rotação;
-   - o tenant é **fixado pela credencial**, e o `x-tenant-id` divergente responde 403;
-   - o `x-acting-user-id` é mapeado para um usuário do tenant, para auditoria e permissões.
-2. **Troca de token** (OAuth 2.0 Token Exchange, RFC 8693): o MCP troca o token OAuth do usuário por
-   um token do SCI com as permissões da própria pessoa.
+1. Entre como administrador da empresa no SCI.
+2. Abra **Integrações → Chaves de serviço (API e Claude) → Nova chave**.
+3. Escolha as permissões e a validade (30 dias a 1 ano). A chave (`sci_svc_...`) aparece **uma única
+   vez**.
+4. Guarde a chave em `SYSTEM_API_KEY` no servidor do MCP.
 
-Enquanto isso não existe, o perfil `scale-ci` funciona com o token de sessão de um usuário técnico em
-`SYSTEM_API_KEY`. É adequado só para homologação, porque precisa ser renovado quando expira.
+Como a chave funciona:
+
+- **Empresa fixa:** a chave fixa o tenant. Um `x-tenant-id` diferente recebe 403. No MCP, o
+  `tenant_id` do token precisa ser o UUID da empresa no SCI.
+- **Usuário que age:** toda chamada precisa de `x-acting-user-id`, com o e-mail ou o id de um **membro
+  ativo** da empresa. O MCP envia o `sub` do token do usuário. Por isso emita os tokens do MCP com
+  `--user <e-mail da pessoa no SCI>`.
+- **Permissões efetivas:** valem as permissões da chave **e** do papel da pessoa, as duas ao mesmo
+  tempo. Por exemplo, um analista não altera clientes mesmo que a chave permita.
+- **Limites da chave:**
+  - não carrega permissões administrativas (usuários, papéis, configurações e integrações);
+  - não cria nem revoga chaves;
+  - não emite token da extensão.
+- **Auditoria:** a trilha de auditoria do SCI registra a pessoa e o `viaServiceKeyId`. O último uso
+  da chave aparece na tela.
+- **Revogação:** é imediata, na mesma tela. Também existe expiração automática.
+
+Permissões sugeridas para o MCP:
+
+- Ver clientes e funil, e alterar clientes e funil;
+- Ver reuniões e Ver análises e saúde;
+- Ver tarefas, e criar e alterar tarefas;
+- Ver relatórios e BI.
 
 Endpoints que ampliariam o MCP, **opcionais**:
 

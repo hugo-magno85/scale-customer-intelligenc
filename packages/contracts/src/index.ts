@@ -13,3 +13,4 @@ export * from "./reports.js";
 export * from "./crm.js";
 export * from "./bi.js";
 export * from "./deals.js";
+export * from "./service-keys.js";

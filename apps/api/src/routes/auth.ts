@@ -6,7 +6,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { audit } from "../lib/audit.js";
 import { loadCurrentUser } from "../lib/current-user.js";
-import { HttpError, unauthorized } from "../lib/errors.js";
+import { HttpError, forbidden, unauthorized } from "../lib/errors.js";
 import { requireAuth, SESSION_COOKIE } from "../plugins/context.js";
 
 export async function authRoutes(base: FastifyInstance) {
@@ -78,6 +78,7 @@ export async function authRoutes(base: FastifyInstance) {
 
   app.post("/auth/logout", { schema: { tags: ["auth"] }, preHandler: requireAuth }, async (req, reply) => {
     const auth = req.auth!;
+    if (auth.sessionKind === "service") throw forbidden("Chaves de serviço são revogadas em Integrações");
     await app.database.withContext({ tenantId: null, userId: auth.userId }, (tx) =>
       tx
         .update(sessions)
@@ -91,7 +92,18 @@ export async function authRoutes(base: FastifyInstance) {
   app.get(
     "/auth/me",
     { schema: { tags: ["auth"], response: { 200: CurrentUser } }, preHandler: requireAuth },
-    async (req) => loadCurrentUser(app.database, req.auth!.userId),
+    async (req) => {
+      const me = await loadCurrentUser(app.database, req.auth!.userId);
+      const key = req.serviceKey;
+      if (!key) return me;
+      // Chave de serviço: só o tenant da chave e só as permissões efetivas (sem revelar outras empresas).
+      return {
+        ...me,
+        memberships: me.memberships
+          .filter((m) => m.tenantId === key.tenantId)
+          .map((m) => ({ ...m, permissions: m.permissions.filter((p) => key.permissions.has(p)) })),
+      };
+    },
   );
 
   /**

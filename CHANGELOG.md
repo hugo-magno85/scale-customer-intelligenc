@@ -4,6 +4,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Não lançado]
 
+### Chaves de serviço por empresa
+
+- Integrações → "Chaves de serviço (API e Claude)": admin cria uma credencial `sci_svc_...` com permissões escolhidas e validade (até 1 ano); a chave aparece uma vez e pode ser revogada a qualquer momento.
+- A chave fixa a empresa e cada chamada informa o usuário que age (`x-acting-user-id`); vale a interseção das permissões da chave e do papel do usuário. Sem permissões administrativas; ações ficam na auditoria com o id da chave.
+- Banco: migration 0014 (`service_keys`) com RLS por tenant; só o hash da chave é guardado.
+- MCP Server: o perfil `scale-ci` passa a usar a chave de serviço (antes, token de sessão que expirava).
+
 ### MCP Server (integração com o Claude)
 
 - Novo projeto independente `mcp-server/` (Node 22, TypeScript, SDK oficial MCP, Zod): conecta o sistema ao Claude por STDIO (Claude Desktop/Code) e Streamable HTTP (remoto).

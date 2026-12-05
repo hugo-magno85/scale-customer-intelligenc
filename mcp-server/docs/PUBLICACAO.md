@@ -34,7 +34,7 @@ MCP_AUTH_MODE=token
 MCP_AUTH_SECRET=<gerado acima>
 SYSTEM_API_PROFILE=scale-ci
 SYSTEM_API_URL=https://api-ci.academiascale.com.br
-SYSTEM_API_KEY=<credencial de serviço — ver docs/CONTRATO-API.md, seção C>
+SYSTEM_API_KEY=<chave sci_svc_... criada em Integrações → Chaves de serviço>
 ```
 
 ## 3. Subir
@@ -94,7 +94,8 @@ curl -i https://mcp.suaempresa.com.br/healthz                   # 200
 curl -i -X POST https://mcp.suaempresa.com.br/mcp               # 401 + WWW-Authenticate
 ```
 
-Gere um token para cada pessoa:
+Gere um token para cada pessoa. No perfil `scale-ci`, use em `--user` o **e-mail da pessoa no SCI** e
+em `--tenant` o **id da empresa no SCI**:
 
 ```bash
 docker compose exec mcp node dist/auth/cli.js --user ana@empresa --tenant <id-da-empresa> --roles operador --expires 30d

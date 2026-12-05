@@ -3,6 +3,7 @@
 import { CRM_LABELS, type CrmConnection, type CrmProviderInfo, type CrmProviderKey } from "@sci/contracts";
 import { useState, type FormEvent } from "react";
 import { CrmPortfolioSync } from "@/components/crm-portfolio-sync";
+import { ServiceKeysPanel } from "@/components/service-keys";
 import { Button, Card, ErrorText, Input, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -248,6 +249,8 @@ export default function IntegrationsPage() {
           </Card>
         ))}
       </div>
+
+      <ServiceKeysPanel />
     </>
   );
 }

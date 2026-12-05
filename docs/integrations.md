@@ -152,3 +152,28 @@ Implementado em `packages/crm-hub/src/pipedrive.ts` a partir do cliente oficial
 - **Erros e limites**:
   - 401 (token), 403 (permissão), 404 (registro) e 402 (plano) viram mensagens claras;
   - em 429 ou 5xx, espera e repete, respeitando `Retry-After`.
+
+## Chaves de serviço (API e Claude) — disponível
+
+Credencial de longa duração para sistemas que conectam à plataforma em nome de uma empresa, por
+exemplo o servidor MCP do Claude (`mcp-server/`).
+
+- **Criação:** Integrações → Chaves de serviço → Nova chave.
+  - Só pela sessão do navegador e só por quem tem `integrations.manage`.
+  - A validade vai de 1 a 365 dias.
+  - A chave (`sci_svc_...`) é exibida uma única vez. O banco guarda apenas o hash (SHA-256) e um
+    prefixo para identificação.
+- **Uso:** `Authorization: Bearer sci_svc_...` + `x-acting-user-id: <e-mail ou id de um membro ativo>`.
+  O `x-tenant-id` é opcional; se vier, precisa ser o tenant da chave.
+- **Permissões efetivas:** a interseção entre as permissões da chave e as do papel do usuário que age.
+  A chave nunca recebe permissões administrativas (`users.manage`, `roles.manage`,
+  `tenant.settings.manage`, `integrations.manage`) nem permissões que o próprio criador não tem.
+- **Restrições:** a chave não cria nem revoga chaves, não emite token da extensão e não faz logout.
+  Em `/auth/me`, mostra apenas o tenant da chave.
+- **Rastreabilidade:** as alterações feitas via chave entram na auditoria com `viaServiceKeyId`. O
+  último uso é registrado, no máximo uma vez por minuto.
+- **Revogação:** imediata. Uma chave revogada não pode ser reativada (trigger no banco), e chave e
+  tenant são imutáveis.
+- **Banco:** migration 0014 (`service_keys`), com RLS por tenant. A chave é resolvida pela função
+  `app.auth_service_key` (SECURITY DEFINER). O usuário que age é conferido no contexto do tenant da
+  chave.

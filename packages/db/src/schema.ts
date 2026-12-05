@@ -721,6 +721,28 @@ export const dealEvents = pgTable("deal_events", {
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
+// --- 0014: Chaves de serviço por tenant ----------------------------------------
+export const serviceKeys = pgTable("service_keys", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  name: text("name").notNull(),
+  keyPrefix: text("key_prefix").notNull(),
+  keyHash: text("key_hash").notNull(),
+  permissions: text("permissions")
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  expiresAt: ts("expires_at"),
+  lastUsedAt: ts("last_used_at"),
+  revokedAt: ts("revoked_at"),
+  revokedBy: uuid("revoked_by"),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
 export const allTables = {
   tenants,
   users,
@@ -761,4 +783,5 @@ export const allTables = {
   pipelineStages,
   deals,
   dealEvents,
+  serviceKeys,
 };
