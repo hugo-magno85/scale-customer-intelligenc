@@ -228,6 +228,10 @@ export function createHttpApp(app: AppContext, opts: { now?: () => number } = {}
     const url = new URL(req.url ?? "/", "http://localhost");
     res.setHeader("x-content-type-options", "nosniff");
     try {
+      // Saúde: sem dados sensíveis e sem checar Host, para o healthcheck do Docker (127.0.0.1) passar.
+      if (url.pathname === "/healthz" && (req.method === "GET" || req.method === "HEAD"))
+        return send(res, 200, { status: "ok" });
+
       // Proteção contra DNS rebinding: Host e Origin precisam ser conhecidos.
       const host = (req.headers.host ?? "").toLowerCase();
       if (
@@ -252,9 +256,6 @@ export function createHttpApp(app: AppContext, opts: { now?: () => number } = {}
         });
         return res.end();
       }
-
-      if (url.pathname === "/healthz")
-        return send(res, 200, { status: "ok", sessions: sessions.size, adapter: app.deps.adapter.name });
 
       // HTTPS obrigatório em produção (TLS direto ou proxy que informa x-forwarded-proto).
       if (requireHttps && !tls) {

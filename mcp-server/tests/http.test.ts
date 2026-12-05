@@ -60,7 +60,23 @@ describe("transporte Streamable HTTP", () => {
   it("healthz responde sem autenticação e sem dados sensíveis", async () => {
     const r = await fetch(url.replace("/mcp", "/healthz"));
     expect(r.status).toBe(200);
-    expect(await r.json()).toMatchObject({ status: "ok", adapter: "generic" });
+    expect(await r.json()).toEqual({ status: "ok" });
+  });
+
+  it("healthz responde ao healthcheck do Docker mesmo com Host fora da lista; o resto não", async () => {
+    const { request } = await import("node:http");
+    const get = (path: string) =>
+      new Promise<number>((resolve, reject) => {
+        const u = new URL(url);
+        request({ host: u.hostname, port: u.port, path, headers: { host: "outro-host:3333" } }, (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        })
+          .on("error", reject)
+          .end();
+      });
+    expect(await get("/healthz")).toBe(200);
+    expect(await get("/mcp")).toBe(403);
   });
 
   it("recusa sem token (401 + WWW-Authenticate) e com token inválido", async () => {
