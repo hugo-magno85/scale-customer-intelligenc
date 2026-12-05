@@ -1,0 +1,9 @@
+node_modules
+dist
+.env
+.env.*
+logs
+coverage
+tests
+*.md
+!README.md

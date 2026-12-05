@@ -1,0 +1,35 @@
+{
+  "name": "scale-mcp-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP Server próprio para conectar sistemas ao Claude (STDIO e Streamable HTTP)",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "scale-mcp-server": "dist/index.js"
+  },
+  "engines": {
+    "node": ">=20.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsx src/index.ts",
+    "start": "node dist/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "token:create": "tsx src/auth/cli.ts",
+    "token:create:prod": "node dist/auth/cli.js",
+    "inspect": "npx @modelcontextprotocol/inspector node dist/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "jose": "6.1.3",
+    "zod": "4.1.12"
+  },
+  "devDependencies": {
+    "@types/node": "22.18.13",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

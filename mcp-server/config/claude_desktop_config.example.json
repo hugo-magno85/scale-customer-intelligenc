@@ -1,0 +1,27 @@
+{
+  "mcpServers": {
+    "scale-local": {
+      "command": "node",
+      "args": ["/CAMINHO/ABSOLUTO/mcp-server/dist/index.js"],
+      "env": {
+        "MCP_TRANSPORT": "stdio",
+        "MCP_AUTH_SECRET": "<mesmo segredo usado para emitir o token>",
+        "MCP_LOCAL_TOKEN": "<token gerado com npm run token:create>",
+        "SYSTEM_API_PROFILE": "generic",
+        "SYSTEM_API_URL": "https://api.suaempresa.com.br",
+        "SYSTEM_API_KEY": "<credencial de serviço da API>"
+      }
+    },
+    "scale-remoto": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote@0.16.7",
+        "https://mcp.suaempresa.com.br/mcp",
+        "--header",
+        "Authorization:Bearer ${SCALE_MCP_TOKEN}"
+      ],
+      "env": { "SCALE_MCP_TOKEN": "<token gerado com npm run token:create>" }
+    }
+  }
+}

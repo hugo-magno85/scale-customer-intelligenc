@@ -4,6 +4,15 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Não lançado]
 
+### MCP Server (integração com o Claude)
+
+- Novo projeto independente `mcp-server/` (Node 22, TypeScript, SDK oficial MCP, Zod): conecta o sistema ao Claude por STDIO (Claude Desktop/Code) e Streamable HTTP (remoto).
+  - 16 ferramentas: consulta (clientes, contatos, negócios, tarefas, indicadores, histórico), operações (criar/atualizar cliente, negócio e tarefa) e inteligência (performance comercial, churn, health score, relatórios).
+  - Autenticação por token próprio (JWT HS256, com revogação) ou OAuth/JWKS; papéis e escopos por ferramenta; empresa sempre tirada do token, com bloqueio de respostas de outra empresa.
+  - Confirmação em duas etapas para operações críticas, modo somente leitura, auditoria JSONL com mascaramento de segredos.
+  - Adaptadores `generic` (contrato REST documentado) e `scale-ci` (endpoints existentes do Customer Intelligence, sem alterá-los). Sem API configurada, responde NOT_CONFIGURED; nada é simulado.
+  - 52 testes, Dockerfile (não root), docker-compose, guia de publicação com HTTPS e workflow de CI próprio.
+
 ### Funil de negócios (kanban)
 
 - Novo menu "Funil de Negócios": kanban com arrastar e soltar, adaptado do Scale OS.

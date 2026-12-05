@@ -1,0 +1,32 @@
+# Publicação do MCP Server. O TLS termina no proxy (Caddy/Nginx/Traefik) e o container
+# escuta só na rede interna/localhost. Segredos ficam no arquivo .env (fora do Git).
+services:
+  mcp:
+    build: .
+    image: scale-mcp-server:${MCP_IMAGE_TAG:-local}
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      MCP_TRANSPORT: http
+      MCP_HOST: 0.0.0.0
+      MCP_TRUST_PROXY: "true"
+      MCP_AUDIT_LOG_FILE: /data/audit.jsonl
+    ports:
+      - "127.0.0.1:${MCP_PORT:-3333}:3333"
+    volumes:
+      - mcp-data:/data
+      # - ./config/endpoints.json:/app/config/endpoints.json:ro
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 384M }
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+volumes:
+  mcp-data:

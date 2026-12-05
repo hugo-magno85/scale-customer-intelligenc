@@ -1,0 +1,6 @@
+{
+  "customers.search": { "method": "GET", "path": "/v1/companies" },
+  "customers.get": { "method": "GET", "path": "/v1/companies/{id}" },
+  "contacts.search": { "method": "GET", "path": "/v1/people" },
+  "history.get": null
+}
