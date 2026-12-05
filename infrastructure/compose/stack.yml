@@ -126,6 +126,39 @@ services:
     deploy: { resources: { limits: { memory: 512m } } }
     networks: [edge]
 
+  # Conector do Claude (MCP). Só sobe com MCP_DOMAIN preenchido (deploy.sh ativa o profile "mcp").
+  # O usuário entra com a conta do Scale; o MCP fala com a API pela rede interna, sem passar pela internet.
+  mcp:
+    image: ${REGISTRY:-ghcr.io/academia-scale}/sci-mcp:${SCI_VERSION:?}
+    profiles: ["mcp"]
+    restart: unless-stopped
+    init: true
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      MCP_TRANSPORT: http
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: "3333"
+      MCP_PUBLIC_URL: https://${MCP_DOMAIN:-}/mcp
+      MCP_ALLOWED_HOSTS: ${MCP_DOMAIN:-}
+      MCP_TRUST_PROXY: "true"
+      MCP_AUTH_MODE: token
+      MCP_AUTH_SECRET: ${MCP_AUTH_SECRET:-}
+      MCP_LOGIN_PROVIDER: scale-ci
+      MCP_DATA_DIR: /data
+      MCP_AUDIT_LOG_FILE: /data/audit.jsonl
+      SYSTEM_API_PROFILE: scale-ci
+      SYSTEM_API_URL: http://api:4000/v1
+    depends_on:
+      api: { condition: service_healthy }
+    volumes: [mcpdata:/data]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    deploy: { resources: { limits: { memory: 384m } } }
+    networks: [edge]
+
   proxy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -134,6 +167,7 @@ services:
     environment:
       APP_DOMAIN: ${APP_DOMAIN:?}
       API_DOMAIN: ${API_DOMAIN:?}
+      MCP_DOMAIN: ${MCP_DOMAIN:-mcp.invalid}
     volumes:
       - ../proxy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddydata:/data
@@ -143,6 +177,7 @@ volumes:
   pgdata:
   redisdata:
   caddydata:
+  mcpdata:
 networks:
   internal: { internal: true }
   edge: {}

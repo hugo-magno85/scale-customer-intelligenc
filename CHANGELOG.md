@@ -4,6 +4,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Não lançado]
 
+### Conector do Claude (web e Desktop)
+
+- O MCP Server vira servidor OAuth 2.1 (`MCP_LOGIN_PROVIDER=scale-ci`): descoberta (RFC 9728/8414), registro dinâmico, PKCE S256, refresh token rotativo e revogação. Funciona como "conector personalizado" no claude.ai, Claude Desktop e Claude Code.
+- Login com e-mail e senha do SCI e escolha da empresa; a senha nunca é guardada e a sessão do SCI é encerrada logo após o login.
+- Primeira conexão da empresa: um admin autoriza e o MCP cria a chave de serviço da empresa, guardada selada (AES-256-GCM). Chave revogada no SCI desliga o conector e invalida os tokens daquela empresa.
+- Stack: serviço `mcp` (perfil compose `mcp`, ligado por `MCP_DOMAIN` + `MCP_AUTH_SECRET`), imagem `sci-mcp` no `release.yml`, bloco no Caddyfile e exemplo Nginx.
+
 ### Chaves de serviço por empresa
 
 - Integrações → "Chaves de serviço (API e Claude)": admin cria uma credencial `sci_svc_...` com permissões escolhidas e validade (até 1 ano); a chave aparece uma vez e pode ser revogada a qualquer momento.

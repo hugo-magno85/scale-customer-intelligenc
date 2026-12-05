@@ -194,12 +194,40 @@ Para conectar:
   claude mcp add --transport http scale https://mcp.suaempresa.com.br/mcp --header "Authorization: Bearer <token>"
   ```
 
-- **claude.ai (conectores personalizados):** exige OAuth. Use `MCP_AUTH_MODE=oauth` com um servidor
-  de autorização OAuth 2.1/OIDC (por exemplo Keycloak, Auth0 ou Cognito) que:
-  - emita JWT RS256/ES256 com `aud = MCP_AUTH_AUDIENCE`;
-  - inclua o claim de empresa (`MCP_OAUTH_TENANT_CLAIM`) e os escopos/papéis.
+- **claude.ai, Claude Desktop e Claude Code por login (recomendado no SCI):** `MCP_LOGIN_PROVIDER=scale-ci`.
+  O MCP vira servidor OAuth 2.1 e a pessoa só cola a URL `https://<domínio>/mcp` em Configurações →
+  Conectores → Adicionar conector personalizado. Veja "Login com a conta do SCI" abaixo.
+- **claude.ai com um provedor externo:** `MCP_AUTH_MODE=oauth` com um servidor OAuth 2.1/OIDC
+  (Keycloak, Auth0, Cognito) que emita JWT RS256/ES256 com `aud = MCP_AUTH_AUDIENCE`, o claim de
+  empresa (`MCP_OAUTH_TENANT_CLAIM`) e os escopos/papéis.
 
-  Este servidor publica os metadados de recurso protegido e o `WWW-Authenticate` apontando para eles.
+### Login com a conta do SCI (`MCP_LOGIN_PROVIDER=scale-ci`)
+
+Endpoints publicados:
+
+- `GET /.well-known/oauth-protected-resource/mcp` e `GET /.well-known/oauth-authorization-server`;
+- `POST /oauth/register` (registro dinâmico; só aceita os redirects do Claude, loopback e
+  `MCP_OAUTH_EXTRA_REDIRECT_URIS`);
+- `GET|POST /oauth/authorize` (tela de login, escolha da empresa e autorização);
+- `POST /oauth/token` (`authorization_code` com PKCE S256 e `refresh_token` rotativo);
+- `POST /oauth/revoke`.
+
+Fluxo:
+
+1. A pessoa entra com e-mail e senha do SCI (limite de 10 tentativas por minuto por IP). A senha não
+   é guardada e a sessão do SCI é encerrada no fim do fluxo.
+2. Com mais de uma empresa, escolhe qual conectar.
+3. Na primeira conexão da empresa, um admin (`integrations.manage`) autoriza e o MCP cria a chave de
+   serviço "Claude (conector MCP)" com 1 ano de validade. Ela fica selada em `MCP_DATA_DIR`
+   (AES-256-GCM, chave derivada de `MCP_AUTH_SECRET`). Sem chave, quem não é admin vê um aviso para
+   chamar um admin.
+4. O token de acesso dura `MCP_ACCESS_TOKEN_TTL_MINUTES`. O refresh dura até
+   `MCP_REFRESH_TOKEN_TTL_DAYS`, é de uso único e revalida a pessoa no SCI a cada renovação: usuário
+   desativado ou removido da empresa perde o acesso.
+5. Os escopos saem das permissões reais da pessoa no SCI. Um analista só lê.
+
+A chave revogada no SCI faz a próxima chamada falhar com 401. O MCP então apaga a chave guardada e
+invalida os refresh tokens daquela empresa, e um admin precisa reconectar.
 
 ## 7. Publicação no servidor (Docker)
 

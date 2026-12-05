@@ -54,6 +54,16 @@ export const EnvSchema = z
     /** IDs de tokens revogados (jti), separados por vírgula. */
     MCP_REVOKED_TOKEN_IDS: z.string().default(""),
 
+    // Login com a conta do sistema (OAuth 2.1 embutido para Claude no navegador e Desktop)
+    /** "scale-ci": o próprio MCP é o servidor de autorização; o usuário entra com e-mail e senha do SCI. */
+    MCP_LOGIN_PROVIDER: z.enum(["none", "scale-ci"]).default("none"),
+    /** Pasta de dados persistentes (clientes OAuth, refresh tokens, chaves por empresa cifradas). */
+    MCP_DATA_DIR: z.string().default("./data"),
+    MCP_ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().min(5).max(1440).default(60),
+    MCP_REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+    /** Redirecionamentos OAuth aceitos além dos do Claude (claude.ai/claude.com) e loopback. Vírgula separa. */
+    MCP_OAUTH_EXTRA_REDIRECT_URIS: z.string().default(""),
+
     // Operações
     MCP_READ_ONLY: bool(false),
     /** Exige confirmação explícita também para toda escrita (não só as críticas). */
@@ -87,7 +97,47 @@ export const EnvSchema = z
         path: ["MCP_LOCAL_TOKEN"],
         message: "obrigatório no modo stdio (gere com: npm run token:create)",
       });
-    if (e.SYSTEM_API_URL && e.NODE_ENV === "production" && !e.SYSTEM_API_URL.startsWith("https://"))
+    if (e.MCP_LOGIN_PROVIDER === "scale-ci") {
+      if (e.MCP_AUTH_MODE !== "token")
+        ctx.addIssue({
+          code: "custom",
+          path: ["MCP_AUTH_MODE"],
+          message: "use token com MCP_LOGIN_PROVIDER=scale-ci",
+        });
+      if (e.MCP_TRANSPORT !== "http")
+        ctx.addIssue({
+          code: "custom",
+          path: ["MCP_TRANSPORT"],
+          message: "o login exige MCP_TRANSPORT=http",
+        });
+      if (!e.MCP_PUBLIC_URL)
+        ctx.addIssue({
+          code: "custom",
+          path: ["MCP_PUBLIC_URL"],
+          message: "obrigatório com MCP_LOGIN_PROVIDER (URL do /mcp)",
+        });
+      if (e.SYSTEM_API_PROFILE !== "scale-ci" || !e.SYSTEM_API_URL)
+        ctx.addIssue({
+          code: "custom",
+          path: ["SYSTEM_API_PROFILE"],
+          message: "MCP_LOGIN_PROVIDER=scale-ci exige SYSTEM_API_PROFILE=scale-ci e SYSTEM_API_URL",
+        });
+    }
+    // Em produção, https; exceção: serviço na rede interna do Docker (nome sem ponto, ex.: http://api:4000).
+    const internal = (() => {
+      try {
+        const h = new URL(e.SYSTEM_API_URL ?? "").hostname;
+        return !h.includes(".") || h === "localhost";
+      } catch {
+        return false;
+      }
+    })();
+    if (
+      e.SYSTEM_API_URL &&
+      e.NODE_ENV === "production" &&
+      !e.SYSTEM_API_URL.startsWith("https://") &&
+      !internal
+    )
       ctx.addIssue({ code: "custom", path: ["SYSTEM_API_URL"], message: "use https:// em produção" });
     if (e.MCP_TRANSPORT === "http" && e.NODE_ENV === "production") {
       const tls = e.MCP_TLS_CERT_FILE && e.MCP_TLS_KEY_FILE;

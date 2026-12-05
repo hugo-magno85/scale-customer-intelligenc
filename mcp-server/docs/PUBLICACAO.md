@@ -5,6 +5,10 @@ reverso. Troque o domínio pelo seu.
 
 > Publicar em produção é uma decisão sua. Siga os passos com aprovação explícita.
 
+> **Scale Customer Intelligence:** o jeito recomendado é subir o MCP **junto com o stack do SCI**
+> (serviço `mcp`, ligado por `MCP_DOMAIN` e `MCP_AUTH_SECRET` no env do ambiente) com login pela
+> conta do SCI. Veja `docs/deployment.md` na raiz do repositório. Este guia cobre o MCP isolado.
+
 ## 1. Pré-requisitos
 
 - Servidor Linux com Docker e o plugin Compose.
@@ -36,6 +40,10 @@ SYSTEM_API_PROFILE=scale-ci
 SYSTEM_API_URL=https://api-ci.academiascale.com.br
 SYSTEM_API_KEY=<chave sci_svc_... criada em Integrações → Chaves de serviço>
 ```
+
+Para o login pela conta do SCI (claude.ai e Claude Desktop sem token manual), troque
+`SYSTEM_API_KEY` por `MCP_LOGIN_PROVIDER=scale-ci` e mantenha `MCP_DATA_DIR=/data` em volume
+persistente.
 
 ## 3. Subir
 

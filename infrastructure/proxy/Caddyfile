@@ -9,3 +9,10 @@
   header Strict-Transport-Security "max-age=31536000; includeSubDomains"
   reverse_proxy api:4000
 }
+{$MCP_DOMAIN} {
+  header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  # sem compressão/buffer: o MCP usa streaming (SSE)
+  reverse_proxy mcp:3333 {
+    flush_interval -1
+  }
+}

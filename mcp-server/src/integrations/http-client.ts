@@ -4,7 +4,10 @@ import type { CallContext } from "./adapter.js";
 
 export interface HttpClientOptions {
   baseUrl: string;
-  apiKey?: string;
+  /** Credencial fixa ou resolvida por empresa (login com conta: uma chave de serviço por tenant). */
+  apiKey?: string | ((c: CallContext) => Promise<string | undefined>);
+  /** Chamado quando a API recusa a credencial (401), para descartar uma chave revogada. */
+  onUnauthorized?: (c: CallContext) => void;
   tenantHeader: string;
   timeoutMs: number;
   retries: number;
@@ -58,6 +61,7 @@ export class HttpClient {
   ): Promise<T> {
     const url = this.url(path, opts.query);
     const idempotent = method === "GET";
+    const apiKey = typeof this.o.apiKey === "function" ? await this.o.apiKey(c) : this.o.apiKey;
     const attempts = idempotent ? this.o.retries + 1 : 1;
     let last: AppError | null = null;
     for (let i = 0; i < attempts; i++) {
@@ -73,7 +77,7 @@ export class HttpClient {
           headers: {
             accept: "application/json",
             ...(opts.body !== undefined ? { "content-type": "application/json" } : {}),
-            ...(this.o.apiKey ? { authorization: `Bearer ${this.o.apiKey}` } : {}),
+            ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
             [this.o.tenantHeader]: c.identity.tenantId,
             "x-acting-user-id": c.identity.userId,
             "x-request-id": c.requestId,
@@ -105,6 +109,7 @@ export class HttpClient {
         ms: Date.now() - started,
       });
       if (res.ok) return (await this.parse(res)) as T;
+      if (res.status === 401) this.o.onUnauthorized?.(c);
       const err = await this.toError(res);
       last = err;
       const retryable = res.status === 429 || res.status >= 500;

@@ -36,6 +36,11 @@ SCI_ENCRYPTION_ACTIVE_KEY=k1
 # Portas locais (o painel do servidor encaminha os domínios para cá)
 WEB_LOCAL_PORT=13000
 API_LOCAL_PORT=14000
+MCP_LOCAL_PORT=15000
+
+# Conector do Claude (MCP): preencha MCP_DOMAIN (ex.: mcp-ci.seudominio.com.br) para ativar
+MCP_DOMAIN=
+MCP_AUTH_SECRET=$(openssl rand -base64 48 | tr -d '\n')
 
 # Provedores de IA — preencha com: nano $FILE
 DEEPGRAM_API_KEY=

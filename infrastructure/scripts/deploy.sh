@@ -17,7 +17,10 @@ ENV_FILE="$DIR/env/$ENV_NAME.env"
 while IFS='=' read -r _k _; do [[ "$_k" =~ ^[A-Z_][A-Z0-9_]*$ ]] && unset "$_k"; done < "$ENV_FILE"
 FILES=(-f "$DIR/stack.yml")
 [[ "${SCI_LOCALBIND:-1}" == "1" ]] && FILES+=(-f "$DIR/stack.localbind.yml")
-COMPOSE=(docker compose -p "sci-$ENV_NAME" --env-file "$ENV_FILE" "${FILES[@]}")
+PROFILES=()
+# Conector do Claude (MCP): ativo quando MCP_DOMAIN e MCP_AUTH_SECRET estão preenchidos no arquivo do ambiente.
+if grep -qE '^MCP_DOMAIN=.+' "$ENV_FILE" && grep -qE '^MCP_AUTH_SECRET=.{32,}' "$ENV_FILE"; then PROFILES+=(--profile mcp); fi
+COMPOSE=(docker compose -p "sci-$ENV_NAME" --env-file "$ENV_FILE" "${FILES[@]}" "${PROFILES[@]}")
 PREV="$(grep -E '^SCI_VERSION=' "$ENV_FILE" | cut -d= -f2 || true)"
 "$SCRIPTS/backup.sh" "$ENV_NAME"
 sed -i "s/^SCI_VERSION=.*/SCI_VERSION=$VERSION/" "$ENV_FILE"

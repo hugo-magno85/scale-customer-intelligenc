@@ -44,6 +44,8 @@ export function createHttpApp(app: AppContext, opts: { now?: () => number } = {}
   const limiter = new RateLimiter(env.MCP_RATE_LIMIT_PER_MINUTE, now);
   const allowedHosts = list(env.MCP_ALLOWED_HOSTS).map((h) => h.toLowerCase());
   const allowedOrigins = list(env.MCP_ALLOWED_ORIGINS);
+  // As páginas de login do conector enviam formulários a partir da própria origem.
+  if (app.oauth) allowedOrigins.push(app.oauth.issuer);
   const ttlMs = env.MCP_SESSION_TTL_MINUTES * 60_000;
   const requireHttps = env.NODE_ENV === "production";
   const tls = env.MCP_TLS_CERT_FILE && env.MCP_TLS_KEY_FILE;
@@ -209,8 +211,8 @@ export function createHttpApp(app: AppContext, opts: { now?: () => number } = {}
 
   function protectedResourceMetadata(res: ServerResponse) {
     const resource = env.MCP_PUBLIC_URL;
-    const authServer = env.MCP_OAUTH_AUTHORIZATION_SERVER ?? env.MCP_OAUTH_ISSUER;
-    if (env.MCP_AUTH_MODE !== "oauth" || !resource || !authServer)
+    const authServer = app.oauth?.issuer ?? env.MCP_OAUTH_AUTHORIZATION_SERVER ?? env.MCP_OAUTH_ISSUER;
+    if ((env.MCP_AUTH_MODE !== "oauth" && !app.oauth) || !resource || !authServer)
       return send(res, 404, { error: "OAuth não configurado neste servidor (modo token)." });
     send(res, 200, {
       resource,
@@ -264,6 +266,7 @@ export function createHttpApp(app: AppContext, opts: { now?: () => number } = {}
 
       if (url.pathname === PRM_PATH || url.pathname === `${PRM_PATH}${MCP_PATH}`)
         return protectedResourceMetadata(res);
+      if (app.oauth && (await app.oauth.handle(req, res, url.pathname))) return;
       if (url.pathname !== MCP_PATH) return send(res, 404, { error: "Não encontrado." });
       if (!["GET", "POST", "DELETE"].includes(req.method ?? ""))
         return rpcError(res, 405, "Método não permitido.", { allow: "GET, POST, DELETE" });
@@ -308,6 +311,7 @@ export function createHttpApp(app: AppContext, opts: { now?: () => number } = {}
       for (const id of [...sessions.keys()]) closeSession(id, "servidor encerrando");
       server.closeAllConnections?.();
       await new Promise<void>((r) => server.close(() => r()));
+      app.store?.close();
     },
   };
 }

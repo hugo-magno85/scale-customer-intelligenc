@@ -177,3 +177,11 @@ exemplo o servidor MCP do Claude (`mcp-server/`).
 - **Banco:** migration 0014 (`service_keys`), com RLS por tenant. A chave é resolvida pela função
   `app.auth_service_key` (SECURITY DEFINER). O usuário que age é conferido no contexto do tenant da
   chave.
+
+### Conector do Claude (login com a conta do SCI)
+
+Com o MCP publicado no stack (`MCP_DOMAIN`, veja `docs/deployment.md`), qualquer usuário conecta o
+Claude web ou Desktop entrando com e-mail e senha do SCI. Na primeira conexão da empresa, um admin
+autoriza e o MCP cria sozinho a chave "Claude (conector MCP)" (validade de 1 ano, permissões de
+clientes, funil, tarefas, relatórios e análises que o admin tiver). Depois disso, cada pessoa age com
+as próprias permissões. Revogar a chave desliga o conector daquela empresa na hora.

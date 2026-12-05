@@ -43,6 +43,13 @@ jobs:
           build-args: APP=worker
           push: true
           tags: ghcr.io/${{ github.repository_owner }}/sci-worker:${{ steps.v.outputs.version }}
+      - name: MCP (conector do Claude)
+        uses: docker/build-push-action@v6
+        with:
+          context: mcp-server
+          file: mcp-server/Dockerfile
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/sci-mcp:${{ steps.v.outputs.version }}
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version-file: .nvmrc, cache: pnpm }

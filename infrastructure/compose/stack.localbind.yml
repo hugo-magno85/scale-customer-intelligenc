@@ -6,3 +6,5 @@ services:
     ports: ["127.0.0.1:${API_LOCAL_PORT:-14000}:4000"]
   web:
     ports: ["127.0.0.1:${WEB_LOCAL_PORT:-13000}:3000"]
+  mcp:
+    ports: ["127.0.0.1:${MCP_LOCAL_PORT:-15000}:3333"]
