@@ -29,18 +29,18 @@ beforeAll(async () => {
     await s.post("/platform/tenants", {
       name: "Inativ Co",
       slug: "inativ-co",
-      admin: { name: "Ana", email: "ana@inativ.com", password: "senha-ana-123456" },
+      admin: { name: "Ana", email: "ana@inativ.com", password: "senha-da-ana-segura" },
     })
   ).json().id;
   otherTenant = (
     await s.post("/platform/tenants", {
       name: "Outra Inativ",
       slug: "outra-inativ",
-      admin: { name: "Bia", email: "bia@inativ2.com", password: "senha-bia-123456" },
+      admin: { name: "Bia", email: "bia@inativ2.com", password: "senha-da-bia-segura" },
     })
   ).json().id;
-  admin = await login(ctx, "ana@inativ.com", "senha-ana-123456");
-  other = await login(ctx, "bia@inativ2.com", "senha-bia-123456");
+  admin = await login(ctx, "ana@inativ.com", "senha-da-ana-segura");
+  other = await login(ctx, "bia@inativ2.com", "senha-da-bia-segura");
   const a = client(ctx, admin, tenant);
   me = (await a.get("/auth/me")).json().id;
   ids.acme = (await a.post("/customers", { name: "ACME", mrrCents: 500000, ownerUserId: me })).json().id;
