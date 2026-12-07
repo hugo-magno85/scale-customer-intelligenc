@@ -59,6 +59,7 @@ import {
   type Preset,
 } from "@/components/bi-filters";
 import { HealthBadge, SeverityBadge } from "@/components/health";
+import { InactivitySection } from "@/components/inactivity";
 import { formatBRL } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
@@ -835,6 +836,12 @@ export default function DashboardPage() {
   const kpi = (k: BiKpiKey) => data?.kpis.find((x) => x.key === k);
   const cmpLabel = filters.compare === "year" ? "Ano anterior" : "Período anterior";
   const gran = data?.period.granularity === "month" ? "mês" : "semana";
+  // Inatividade é uma foto de hoje: usa só os filtros de carteira, não o período
+  const inactivityQuery = useMemo(() => {
+    const p = new URLSearchParams(biQuery(filters));
+    for (const k of ["from", "to", "compare"]) p.delete(k);
+    return p.toString();
+  }, [filters]);
 
   const [showFilters, setShowFilters] = useState(false);
   const nFilters = activeFilterCount(filters);
@@ -974,6 +981,9 @@ export default function DashboardPage() {
               {kpi("overdue_tasks") && <VividKpi kpi={kpi("overdue_tasks")!} onDrill={setDrill} compact />}
             </div>
           </section>
+
+          {/* Contato com a carteira: tempo médio sem contato e meta */}
+          <InactivitySection query={inactivityQuery} />
 
           {/* Evolução + distribuição */}
           <div className="flex flex-wrap gap-[18px]">

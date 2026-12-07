@@ -17,6 +17,8 @@ export const Customer = z.object({
   status: z.enum(["active", "churned", "paused"]),
   createdAt: z.string(),
   updatedAt: z.string(),
+  /** Último contato (reunião realizada ou contato registrado); null = nunca contatado. */
+  lastContactAt: z.string().nullable(),
 });
 export type Customer = z.infer<typeof Customer>;
 

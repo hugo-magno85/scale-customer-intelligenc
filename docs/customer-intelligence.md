@@ -42,3 +42,22 @@ risco alto < 40; sinal crítico aberto força “risco alto” e sinal alto limi
 Customer Health (carteira ordenada por risco), Churn Radar (evidência, recorrência, recomendação, próxima ação,
 receita em risco), Oportunidades de Expansão, Planos de Ação (status “Atrasado” derivado do prazo), análise completa
 na reunião e saúde/evolução no perfil do cliente. Dashboard com números reais e links para o detalhe.
+
+## Último contato e inatividade
+
+- **Contato** = reunião realizada com o cliente (início da reunião) ou contato registrado na ficha do
+  cliente (ligação, WhatsApp, e-mail, videochamada, visita/presencial, outro). Reuniões só preparadas
+  não contam.
+- **Premissa:** todo cliente ativo precisa ser contatado. Sem nenhum contato, os dias contam desde o
+  início da relação (`relationship_started_at`) ou, sem essa data, desde o cadastro.
+- **Meta:** `contactGoalDays` nas configurações de saúde do tenant (padrão 30). Cliente com mais dias
+  sem contato que a meta fica "acima da meta", que é um indicador próprio no dashboard.
+- **Dashboard → Contato com a carteira:** média e mediana de dias sem contato, acima da meta (com % e
+  MRR), nunca contatados, dentro da meta, evolução dos últimos 6 meses (situação no fim de cada mês,
+  para os clientes ativos hoje cuja relação já tinha começado), faixas de dias, clientes mais atrasados
+  e média por responsável. Usa os filtros de carteira (responsável, segmento, saúde, risco, playbook);
+  o período não se aplica, porque é a posição de hoje.
+- **Permissões:** ver exige `customers.read` (ficha) ou `reports.read` (dashboard); registrar exige
+  `customers.manage`; apagar, quem registrou ou quem tem `meetings.manage`. Tudo vai para a auditoria.
+- Dias contados em datas do calendário (fuso do banco). Atividades feitas só no CRM ainda não entram
+  automaticamente: registre na ficha ou pela reunião.

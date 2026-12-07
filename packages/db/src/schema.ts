@@ -743,6 +743,20 @@ export const serviceKeys = pgTable("service_keys", {
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
 
+// --- 0015: Contatos com o cliente (último contato / inatividade) ---------------
+export const customerTouchpoints = pgTable("customer_touchpoints", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  customerId: uuid("customer_id").notNull(),
+  channel: text("channel", { enum: ["call", "whatsapp", "email", "video", "in_person", "other"] }).notNull(),
+  occurredAt: ts("occurred_at").notNull(),
+  note: text("note"),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
 export const allTables = {
   tenants,
   users,
@@ -784,4 +798,5 @@ export const allTables = {
   deals,
   dealEvents,
   serviceKeys,
+  customerTouchpoints,
 };

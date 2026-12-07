@@ -28,6 +28,9 @@ const customerSelect = {
   status: customers.status,
   createdAt: customers.createdAt,
   updatedAt: customers.updatedAt,
+  lastContactAt: sql<string | null>`(SELECT greatest(
+    (SELECT max(m.started_at) FROM meetings m WHERE m.customer_id = ${customers.id}),
+    (SELECT max(t.occurred_at) FROM customer_touchpoints t WHERE t.customer_id = ${customers.id})))`,
 };
 
 async function getCustomer(tx: Tx, id: string) {

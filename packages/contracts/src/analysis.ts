@@ -147,6 +147,8 @@ export const HealthSettings = z
     minIndicators: z.number().int().min(1).max(6).default(3),
     /** Faixa "excelente" (só visual, dentro de "saudável"). Ausente: 80, ou o meio do caminho até 100 se "saudável" ≥ 80. */
     excellentMin: z.number().min(1).max(100).optional(),
+    /** Meta de contato: cliente sem contato há mais dias que isto fica "acima da meta". */
+    contactGoalDays: z.number().int().min(1).max(365).default(30),
   })
   .refine((s) => s.attentionMin < s.healthyMin, {
     message: "faixa de atenção deve ser menor que a de saudável",

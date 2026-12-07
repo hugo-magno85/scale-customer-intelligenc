@@ -4,6 +4,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Não lançado]
 
+### Último contato e inatividade da carteira
+
+- Último contato de cada cliente: o mais recente entre reuniões realizadas e contatos registrados na ficha (ligação, WhatsApp, e-mail, videochamada, visita, outro). Ficha do cliente com "Registrar contato", histórico e situação diante da meta.
+- Premissa: todo cliente ativo precisa ser contatado. Quem nunca foi contatado conta como inativo desde o início da relação (ou do cadastro).
+- Dashboard Executivo: seção "Contato com a carteira" com tempo médio sem contato, clientes acima da meta (indicador próprio, com % da carteira e MRR), nunca contatados, dentro da meta, evolução de 6 meses com a linha da meta, faixas de dias, lista dos mais atrasados e média por responsável. Respeita os filtros de carteira.
+- Meta configurável por empresa (`contactGoalDays` nas configurações de saúde, padrão 30 dias).
+- API: `GET /reports/inactivity`, `GET /customers/:id/last-contact`, `GET|POST /customers/:id/touchpoints`, `DELETE /customers/:id/touchpoints/:id`; `lastContactAt` no cliente. Banco: migration 0015 (`customer_touchpoints`, RLS por empresa).
+
 ### Conector do Claude (web e Desktop)
 
 - O MCP Server vira servidor OAuth 2.1 (`MCP_LOGIN_PROVIDER=scale-ci`): descoberta (RFC 9728/8414), registro dinâmico, PKCE S256, refresh token rotativo e revogação. Funciona como "conector personalizado" no claude.ai, Claude Desktop e Claude Code.

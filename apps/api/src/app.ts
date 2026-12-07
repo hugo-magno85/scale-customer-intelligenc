@@ -13,6 +13,7 @@ import { intelligenceRoutes } from "./routes/intelligence.js";
 import { customerIntelligenceRoutes } from "./routes/customer-intelligence.js";
 import { reportRoutes } from "./routes/reports.js";
 import { biRoutes } from "./routes/bi.js";
+import { inactivityRoutes } from "./routes/inactivity.js";
 import { crmRoutes } from "./routes/crm.js";
 import { crmSyncRoutes } from "./routes/crm-sync.js";
 import { dealRoutes } from "./routes/deals.js";
@@ -163,6 +164,7 @@ export async function buildApp(config: Config, database: Database, services: App
       await v1.register(customerIntelligenceRoutes);
       await v1.register(reportRoutes);
       await v1.register(biRoutes);
+      await v1.register(inactivityRoutes);
       await v1.register(crmRoutes);
       await v1.register(crmSyncRoutes);
       await v1.register(dealRoutes);

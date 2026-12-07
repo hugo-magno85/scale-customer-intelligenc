@@ -12,6 +12,7 @@ import {
   type HealthSnapshot,
   type Meeting,
 } from "@sci/contracts";
+import { CustomerContactCard } from "@/components/customer-contact";
 import { HealthBadge, HealthLine } from "@/components/health";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -60,6 +61,7 @@ export default function CustomerPage() {
         title={c.name}
         subtitle={[c.segment, c.ownerName].filter(Boolean).join(" · ") || undefined}
       />
+      <CustomerContactCard customerId={id} />
       {crmRefs.data?.map((r) => (
         <Card key={r.connectionId} className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
           <div className="text-xs uppercase tracking-wide text-ink-soft">{CRM_LABELS[r.provider]}</div>
