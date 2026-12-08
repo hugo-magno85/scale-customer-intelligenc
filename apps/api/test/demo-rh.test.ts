@@ -68,7 +68,7 @@ describe("Base demonstrativa Nexora — importação", () => {
       method: "POST",
       url: "/v1/auth/login",
       headers: { origin: "http://localhost:3000" },
-      payload: { email: "mariana.costa@nexora-demo.example", password: "qualquer-senha-123" },
+      payload: { email: "mariana.costa@nexora-demo.example", password: "senha-errada-da-demo" },
     });
     expect(r.statusCode).toBe(401);
   });
