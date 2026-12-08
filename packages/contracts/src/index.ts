@@ -15,3 +15,4 @@ export * from "./bi.js";
 export * from "./deals.js";
 export * from "./service-keys.js";
 export * from "./inactivity.js";
+export * from "./hr.js";

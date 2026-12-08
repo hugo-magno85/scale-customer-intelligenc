@@ -8,13 +8,17 @@ export const SERVICE_KEY_PREFIX = "sci_svc_";
 /**
  * Permissões que uma chave de serviço pode carregar. Ficam de fora as administrativas
  * (usuários, papéis, configurações do tenant e gestão de integrações): uma integração
- * nunca administra o próprio acesso.
+ * nunca administra o próprio acesso. Dados de RH também ficam de fora: o escopo do RH
+ * depende de quem é o usuário (própria ficha, equipe), e uma chave não tem pessoa (LGPD).
  */
 export const SERVICE_KEY_FORBIDDEN_PERMISSIONS = [
   "tenant.settings.manage",
   "users.manage",
   "roles.manage",
   "integrations.manage",
+  "hr.access",
+  "hr.employees.read",
+  "hr.employees.manage",
 ] as const satisfies readonly Permission[];
 
 export const SERVICE_KEY_PERMISSIONS = PERMISSIONS.filter(

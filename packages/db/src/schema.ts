@@ -757,6 +757,68 @@ export const customerTouchpoints = pgTable("customer_touchpoints", {
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
+export const hrDepartments = pgTable("hr_departments", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  parentId: uuid("parent_id"),
+  archivedAt: ts("archived_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+export const hrPositions = pgTable("hr_positions", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  title: text("title").notNull(),
+  departmentId: uuid("department_id"),
+  level: text("level"),
+  description: text("description"),
+  responsibilities: text("responsibilities"),
+  archivedAt: ts("archived_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+export const hrEmployees = pgTable("hr_employees", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  userId: uuid("user_id"),
+  fullName: text("full_name").notNull(),
+  email: text("email"),
+  phone: text("phone"),
+  departmentId: uuid("department_id"),
+  positionId: uuid("position_id"),
+  managerId: uuid("manager_id"),
+  hiredAt: date("hired_at"),
+  status: text("status", { enum: ["active", "on_leave", "terminated"] }).notNull().default("active"),
+  employmentType: text("employment_type", { enum: ["clt", "pj", "intern", "temporary", "other"] }),
+  workMode: text("work_mode", { enum: ["onsite", "hybrid", "remote"] }),
+  terminatedAt: date("terminated_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+export const hrEmployeeEvents = pgTable("hr_employee_events", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  employeeId: uuid("employee_id").notNull(),
+  type: text("type").notNull(),
+  details: jsonb("details").notNull().default({}),
+  effectiveDate: date("effective_date").notNull(),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
 export const allTables = {
   tenants,
   users,
@@ -799,4 +861,8 @@ export const allTables = {
   dealEvents,
   serviceKeys,
   customerTouchpoints,
+  hrDepartments,
+  hrPositions,
+  hrEmployees,
+  hrEmployeeEvents,
 };

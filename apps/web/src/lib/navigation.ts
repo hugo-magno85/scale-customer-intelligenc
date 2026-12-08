@@ -12,6 +12,7 @@ import {
   Radar,
   Settings,
   TrendingUp,
+  UsersRound,
   type LucideIcon,
 } from "lucide-react";
 
@@ -105,6 +106,14 @@ export const NAV: NavItem[] = [
     permission: "reports.read",
     stage: 1,
     description: "Evolução da carteira e exportações.",
+  },
+  {
+    href: "/app/rh",
+    label: "RH | Gestão de Pessoas",
+    icon: UsersRound,
+    permission: "hr.access",
+    stage: 1,
+    description: "Colaboradores, estrutura, desenvolvimento e performance.",
   },
   {
     href: "/app/integracoes",

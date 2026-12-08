@@ -4,6 +4,19 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Não lançado]
 
+### RH | Gestão de Pessoas — Etapa 1 (fundação)
+
+- Diagnóstico de arquitetura e plano do módulo em `docs/rh/00-diagnostico-arquitetura.md`.
+- Menu "RH | Gestão de Pessoas" com os 15 itens. Os itens das etapas seguintes aparecem marcados, sem dados de exemplo.
+- Departamentos (com departamento superior) e cargos (nível, descrição e responsabilidades). São arquivados, não apagados.
+- Colaboradores vinculados ao usuário que já existe na empresa, sem duplicar usuário. O banco impede vincular alguém de outra empresa ou o mesmo usuário em duas fichas.
+- Hierarquia de gestores sem ciclos. Não é possível desligar quem ainda gere pessoas ativas.
+- Ficha individual com histórico imutável de movimentações (departamento, cargo, gestor, situação, vínculo) e as tarefas do usuário vindas de `action_tasks`, sem cópia.
+- Escopo de acesso: o RH vê todos, o gestor vê a si e à equipe direta e indireta, o colaborador vê só a própria ficha. Uma ficha fora do escopo responde 404.
+- Dashboard RH no escopo de quem consulta: quadro, admissões, desligamentos, turnover de 12 meses, tempo médio de casa, distribuição por departamento, tempo de casa e tipo de contratação, e a qualidade do cadastro.
+- Permissões `hr.access`, `hr.employees.read` e `hr.employees.manage`, concedidas aos papéis existentes pela migration 0016. Não podem ser dadas a chaves de serviço.
+- Auditoria de toda alteração e de cada abertura da ficha de outra pessoa.
+
 ### Último contato e inatividade da carteira
 
 - Último contato de cada cliente: o mais recente entre reuniões realizadas e contatos registrados na ficha (ligação, WhatsApp, e-mail, videochamada, visita, outro). Ficha do cliente com "Registrar contato", histórico e situação diante da meta.

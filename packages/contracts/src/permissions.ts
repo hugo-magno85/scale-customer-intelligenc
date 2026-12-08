@@ -26,6 +26,9 @@ export const PERMISSIONS = [
   "crm.publish",
   "crm.link.change",
   "audit.read",
+  "hr.access",
+  "hr.employees.read",
+  "hr.employees.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -64,6 +67,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<SystemRole, Permission[]> = {
     "crm.publish",
     "crm.link.change",
     "audit.read",
+    "hr.access",
   ],
   cs: [
     "customers.read",
@@ -76,6 +80,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<SystemRole, Permission[]> = {
     "action_plans.manage",
     "reports.read",
     "crm.publish",
+    "hr.access",
   ],
   analyst: [
     "customers.read",
@@ -84,6 +89,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<SystemRole, Permission[]> = {
     "analyses.read",
     "action_plans.read",
     "reports.read",
+    "hr.access",
   ],
 };
 
