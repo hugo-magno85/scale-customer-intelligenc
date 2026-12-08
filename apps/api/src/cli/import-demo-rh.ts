@@ -42,7 +42,7 @@ try {
   );
   console.warn(
     `  ${r.competencies} competências · ${r.behavioralProfiles} perfis DISC · ${r.plans} PDIs (${r.planActions} ações) · ` +
-      `${r.feedbacks} feedbacks · ${r.trainings} treinamentos`,
+      `${r.feedbacks} feedbacks · ${r.trainings} treinamentos · ${r.reviews} avaliações · ${r.ninebox} na 9Box · ${r.goals} metas`,
   );
   if (r.notes.length) {
     console.warn("\nTratamentos aplicados à base:");

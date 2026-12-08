@@ -1,5 +1,6 @@
 import {
   ActionTask,
+  TaskTimer,
   ChurnSignal,
   CreateTaskRequest,
   CustomerHealthRow,
@@ -38,7 +39,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { audit } from "../lib/audit.js";
-import { badRequest, conflict, notFound, pgCode } from "../lib/errors.js";
+import { badRequest, conflict, forbidden, notFound, pgCode } from "../lib/errors.js";
 import { requirePermission, tenantTx } from "../plugins/context.js";
 
 const Id = z.object({ id: z.uuid() });
@@ -169,7 +170,11 @@ function taskStatus(t: { status: string; dueDate: string | null }): ActionTask["
 
 const owner = sql<string | null>`(SELECT name FROM users u WHERE u.id = owner_user_id)`;
 
-async function listTasks(tx: Tx, where: ReturnType<typeof and> | undefined): Promise<ActionTask[]> {
+async function listTasks(
+  tx: Tx,
+  where: ReturnType<typeof and> | undefined,
+  me: string | null = null,
+): Promise<ActionTask[]> {
   const rows = await tx
     .select({ t: actionTasks, customerName: customers.name, ownerName: users.name })
     .from(actionTasks)
@@ -178,7 +183,29 @@ async function listTasks(tx: Tx, where: ReturnType<typeof and> | undefined): Pro
     .where(where)
     .orderBy(sql`${actionTasks.dueDate} NULLS LAST`, desc(actionTasks.createdAt))
     .limit(500);
+  // Tempo do cronômetro (todas as pessoas) e o cronômetro de quem consulta, se estiver rodando.
+  const time = new Map<string, { secs: number; running: string | null }>();
+  if (rows.length) {
+    const r = await tx.execute<{ task_id: string; secs: number; running: string | Date | null }>(sql`
+      SELECT task_id,
+        coalesce(sum(extract(epoch FROM (coalesce(ended_at, now()) - started_at))), 0)::int AS secs,
+        max(started_at) FILTER (WHERE ended_at IS NULL AND user_id = ${me}) AS running
+      FROM task_time_entries
+      WHERE task_id IN (${sql.join(
+        rows.map(({ t }) => sql`${t.id}::uuid`),
+        sql`, `,
+      )})
+      GROUP BY task_id`);
+    for (const x of r.rows) {
+      time.set(x.task_id, {
+        secs: x.secs,
+        running: x.running ? new Date(x.running).toISOString() : null,
+      });
+    }
+  }
   return rows.map(({ t, customerName, ownerName }) => ({
+    trackedSeconds: time.get(t.id)?.secs ?? 0,
+    runningSince: time.get(t.id)?.running ?? null,
     id: t.id,
     planId: t.planId,
     customerId: t.customerId,
@@ -582,6 +609,7 @@ export async function customerIntelligenceRoutes(base: FastifyInstance) {
             q.customerId ? eq(actionTasks.customerId, q.customerId) : undefined,
             q.meetingId ? eq(actionTasks.meetingId, q.meetingId) : undefined,
           ),
+          req.auth!.userId,
         );
         return q.status === "pending" || q.status === "in_progress"
           ? list.filter((t) => t.status !== "overdue")
@@ -612,7 +640,7 @@ export async function customerIntelligenceRoutes(base: FastifyInstance) {
           })
           .returning({ id: actionTasks.id });
         await audit(tx, req, { action: "task.created", entityType: "task", entityId: row!.id });
-        return (await listTasks(tx, eq(actionTasks.id, row!.id)))[0]!;
+        return (await listTasks(tx, eq(actionTasks.id, row!.id), req.auth!.userId))[0]!;
       }).catch(fk);
       return reply.status(201).send(t);
     },
@@ -635,14 +663,114 @@ export async function customerIntelligenceRoutes(base: FastifyInstance) {
           .where(eq(actionTasks.id, req.params.id))
           .returning({ id: actionTasks.id });
         if (!r.length) throw notFound("Tarefa");
+        if (b.status) {
+          // Tarefa de PDI: a ação do plano acompanha a tarefa (mesmo registro, sem cópia).
+          const map = {
+            pending: "not_started",
+            in_progress: "in_progress",
+            done: "done",
+            cancelled: "cancelled",
+          };
+          const st = map[b.status as keyof typeof map];
+          if (st) {
+            await tx.execute(sql`UPDATE hr_development_actions
+              SET status = ${st}, progress_pct = CASE WHEN ${st} = 'done' THEN 100
+                WHEN ${st} = 'not_started' THEN 0 ELSE progress_pct END
+              WHERE task_id = ${req.params.id} AND status <> ${st}`);
+          }
+          // Concluiu ou cancelou: para os cronômetros que estiverem rodando nesta tarefa.
+          if (b.status === "done" || b.status === "cancelled") {
+            await tx.execute(sql`UPDATE task_time_entries SET ended_at = now()
+              WHERE task_id = ${req.params.id} AND ended_at IS NULL`);
+          }
+        }
         await audit(tx, req, {
           action: "task.updated",
           entityType: "task",
           entityId: req.params.id,
           metadata: b,
         });
-        return (await listTasks(tx, eq(actionTasks.id, req.params.id)))[0]!;
+        return (await listTasks(tx, eq(actionTasks.id, req.params.id), req.auth!.userId))[0]!;
       }).catch(fk),
+  );
+
+  // Cronômetro ---------------------------------------------------------------------------
+  // Quem pode marcar tempo: o responsável pela tarefa ou quem gerencia tarefas.
+  async function timerTask(tx: Tx, req: FastifyRequest, id: string) {
+    const r = await tx.execute<{ owner_user_id: string | null; status: string }>(
+      sql`SELECT owner_user_id, status FROM action_tasks WHERE id = ${id}`,
+    );
+    const t = r.rows[0];
+    if (!t) throw notFound("Tarefa");
+    const mine = t.owner_user_id === req.auth!.userId;
+    if (!mine && !req.tenant!.permissions.has("action_plans.manage"))
+      throw forbidden("Só o responsável pela tarefa marca tempo nela");
+    return t;
+  }
+  app.get(
+    "/tasks/timer",
+    {
+      schema: { tags: ["action-plans"], response: { 200: TaskTimer.nullable() } },
+      preHandler: requirePermission("action_plans.read"),
+    },
+    async (req) =>
+      tenantTx(req, async (tx) => {
+        const r = await tx.execute<{ task_id: string; title: string; started_at: string | Date }>(sql`
+          SELECT e.task_id, t.title, e.started_at FROM task_time_entries e JOIN action_tasks t ON t.id = e.task_id
+          WHERE e.user_id = ${req.auth!.userId} AND e.ended_at IS NULL`);
+        const x = r.rows[0];
+        return x
+          ? { taskId: x.task_id, taskTitle: x.title, startedAt: new Date(x.started_at).toISOString() }
+          : null;
+      }),
+  );
+  app.post(
+    "/tasks/:id/timer/start",
+    {
+      schema: { tags: ["action-plans"], params: Id, response: { 200: ActionTask } },
+      preHandler: requirePermission("action_plans.read"),
+    },
+    async (req) =>
+      tenantTx(req, async (tx) => {
+        const t = await timerTask(tx, req, req.params.id);
+        if (t.status === "done" || t.status === "cancelled")
+          throw badRequest("Reabra a tarefa para marcar tempo nela");
+        // Um cronômetro por pessoa: iniciar este para o que estiver rodando.
+        await tx.execute(sql`UPDATE task_time_entries SET ended_at = now()
+          WHERE user_id = ${req.auth!.userId} AND ended_at IS NULL`);
+        await tx.execute(sql`INSERT INTO task_time_entries (tenant_id, task_id, user_id)
+          VALUES (${req.tenant!.tenantId}, ${req.params.id}, ${req.auth!.userId})`);
+        // Começou a trabalhar: tarefa pendente passa a "em andamento".
+        await tx.execute(
+          sql`UPDATE action_tasks SET status = 'in_progress' WHERE id = ${req.params.id} AND status = 'pending'`,
+        );
+        await tx.execute(sql`UPDATE hr_development_actions SET status = 'in_progress'
+          WHERE task_id = ${req.params.id} AND status = 'not_started'`);
+        await audit(tx, req, { action: "task.timer.started", entityType: "task", entityId: req.params.id });
+        return (await listTasks(tx, eq(actionTasks.id, req.params.id), req.auth!.userId))[0]!;
+      }),
+  );
+  app.post(
+    "/tasks/:id/timer/stop",
+    {
+      schema: { tags: ["action-plans"], params: Id, response: { 200: ActionTask } },
+      preHandler: requirePermission("action_plans.read"),
+    },
+    async (req) =>
+      tenantTx(req, async (tx) => {
+        await timerTask(tx, req, req.params.id);
+        const r = await tx.execute<{ secs: number }>(sql`UPDATE task_time_entries SET ended_at = now()
+          WHERE task_id = ${req.params.id} AND user_id = ${req.auth!.userId} AND ended_at IS NULL
+          RETURNING extract(epoch FROM (ended_at - started_at))::int AS secs`);
+        if (!r.rows.length) throw badRequest("O cronômetro desta tarefa não está rodando");
+        await audit(tx, req, {
+          action: "task.timer.stopped",
+          entityType: "task",
+          entityId: req.params.id,
+          metadata: { seconds: r.rows[0]!.secs },
+        });
+        return (await listTasks(tx, eq(actionTasks.id, req.params.id), req.auth!.userId))[0]!;
+      }),
   );
 
   // Dashboard com números reais -------------------------------------------------------

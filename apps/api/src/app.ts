@@ -16,6 +16,7 @@ import { biRoutes } from "./routes/bi.js";
 import { inactivityRoutes } from "./routes/inactivity.js";
 import { hrRoutes } from "./routes/hr.js";
 import { hrDevelopmentRoutes } from "./routes/hr-development.js";
+import { hrPerformanceRoutes } from "./routes/hr-performance.js";
 import { crmRoutes } from "./routes/crm.js";
 import { crmSyncRoutes } from "./routes/crm-sync.js";
 import { dealRoutes } from "./routes/deals.js";
@@ -169,6 +170,7 @@ export async function buildApp(config: Config, database: Database, services: App
       await v1.register(inactivityRoutes);
       await v1.register(hrRoutes);
       await v1.register(hrDevelopmentRoutes);
+      await v1.register(hrPerformanceRoutes);
       await v1.register(crmRoutes);
       await v1.register(crmSyncRoutes);
       await v1.register(dealRoutes);

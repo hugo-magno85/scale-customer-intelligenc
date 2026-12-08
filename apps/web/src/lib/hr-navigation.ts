@@ -43,7 +43,7 @@ const item = (
 });
 
 /** Última etapa do plano do RH já entregue; itens de etapas posteriores aparecem marcados. */
-export const HR_DELIVERED_STAGE = 2;
+export const HR_DELIVERED_STAGE = 3;
 
 /** Os 15 itens do módulo RH | Gestão de Pessoas, na ordem do menu. */
 export const HR_NAV: HrNavItem[] = [
@@ -75,9 +75,15 @@ export const HR_NAV: HrNavItem[] = [
     "Avaliação de Desempenho",
     ClipboardCheck,
     3,
-    "Ciclos de avaliação com critérios e evidências registradas.",
+    "Ciclos com autoavaliação e avaliação do gestor; a nota do gestor só aparece concluída.",
   ),
-  item("9box", "Matriz 9Box", Grid3x3, 3, "Desempenho × potencial a partir das avaliações registradas."),
+  item(
+    "9box",
+    "Matriz 9Box",
+    Grid3x3,
+    3,
+    "Desempenho × potencial para a liderança; ninguém vê a própria posição.",
+  ),
   item(
     "feedbacks",
     "Feedbacks",
@@ -99,7 +105,13 @@ export const HR_NAV: HrNavItem[] = [
     2,
     "Catálogo ligado às competências e inscrições da equipe.",
   ),
-  item("metas", "Gestão de Metas", Target, 3, "Metas individuais e de equipe com acompanhamento."),
+  item(
+    "metas",
+    "Gestão de Metas",
+    Target,
+    3,
+    "Metas individuais com meta, realizado e atingimento; a pessoa atualiza o realizado.",
+  ),
   item(
     "produtividade",
     "Produtividade e Atividades",

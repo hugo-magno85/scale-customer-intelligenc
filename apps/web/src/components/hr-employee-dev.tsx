@@ -158,7 +158,8 @@ export function DevelopmentSection({
             </ul>
           )}
           <p className="mt-3 text-xs text-ink-soft">
-            A avaliação do nível atual de cada competência chega com as avaliações de desempenho (Etapa 3).
+            A avaliação de desempenho registra a competência de destaque e a que mais precisa de
+            desenvolvimento.
           </p>
         </Panel>
 

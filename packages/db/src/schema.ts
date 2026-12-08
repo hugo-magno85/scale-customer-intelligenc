@@ -952,7 +952,97 @@ export const hrTrainingEnrollments = pgTable("hr_training_enrollments", {
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
+export const taskTimeEntries = pgTable("task_time_entries", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  taskId: uuid("task_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  startedAt: ts("started_at").notNull().defaultNow(),
+  endedAt: ts("ended_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const hrReviewCycles = pgTable("hr_review_cycles", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  name: text("name").notNull(),
+  startsOn: date("starts_on"),
+  endsOn: date("ends_on"),
+  status: text("status", { enum: ["open", "closed"] })
+    .notNull()
+    .default("open"),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const hrReviews = pgTable("hr_reviews", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  cycleId: uuid("cycle_id").notNull(),
+  employeeId: uuid("employee_id").notNull(),
+  status: text("status", { enum: ["pending", "self_done", "completed"] })
+    .notNull()
+    .default("pending"),
+  selfScore: numeric("self_score", { precision: 2, scale: 1, mode: "number" }),
+  selfComment: text("self_comment"),
+  selfSubmittedAt: ts("self_submitted_at"),
+  managerScore: numeric("manager_score", { precision: 2, scale: 1, mode: "number" }),
+  highlightCompetencyId: uuid("highlight_competency_id"),
+  developCompetencyId: uuid("develop_competency_id"),
+  summary: text("summary"),
+  reviewerUserId: uuid("reviewer_user_id"),
+  completedAt: ts("completed_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+export const hrNineboxPlacements = pgTable("hr_ninebox_placements", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  employeeId: uuid("employee_id").notNull(),
+  cycleId: uuid("cycle_id"),
+  performance: numeric("performance", { precision: 2, scale: 1, mode: "number" }).notNull(),
+  potential: numeric("potential", { precision: 2, scale: 1, mode: "number" }).notNull(),
+  notes: text("notes"),
+  source: text("source", { enum: ["manual", "imported"] })
+    .notNull()
+    .default("manual"),
+  placedBy: uuid("placed_by"),
+  placedAt: ts("placed_at").notNull().defaultNow(),
+});
+
+export const hrGoals = pgTable("hr_goals", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  employeeId: uuid("employee_id").notNull(),
+  period: text("period").notNull(),
+  indicator: text("indicator").notNull(),
+  target: numeric("target", { precision: 14, scale: 2, mode: "number" }).notNull(),
+  actual: numeric("actual", { precision: 14, scale: 2, mode: "number" }),
+  status: text("status", { enum: ["active", "cancelled"] })
+    .notNull()
+    .default("active"),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
 export const allTables = {
+  hrReviewCycles,
+  hrReviews,
+  hrNineboxPlacements,
+  hrGoals,
+  taskTimeEntries,
   tenants,
   users,
   sessions,

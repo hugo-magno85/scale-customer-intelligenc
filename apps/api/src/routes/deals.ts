@@ -179,7 +179,7 @@ export async function dealRoutes(base: FastifyInstance) {
     "/pipelines",
     {
       schema: { tags: ["deals"], body: CreatePipelineRequest, response: { 201: Pipeline } },
-      preHandler: requirePermission("customers.manage"),
+      preHandler: requirePermission("customers.manage", "pipelines.manage"),
     },
     async (req, reply) => {
       const p = await tenantTx(req, async (tx) => {
@@ -214,7 +214,7 @@ export async function dealRoutes(base: FastifyInstance) {
     "/pipelines/:id",
     {
       schema: { tags: ["deals"], params: Id, body: UpdatePipelineRequest, response: { 200: Pipeline } },
-      preHandler: requirePermission("customers.manage"),
+      preHandler: requirePermission("customers.manage", "pipelines.manage"),
     },
     async (req) =>
       tenantTx(req, async (tx) => {
@@ -233,7 +233,7 @@ export async function dealRoutes(base: FastifyInstance) {
     "/pipelines/:id/stages",
     {
       schema: { tags: ["deals"], params: Id, body: CreateStageRequest, response: { 201: Pipeline } },
-      preHandler: requirePermission("customers.manage"),
+      preHandler: requirePermission("customers.manage", "pipelines.manage"),
     },
     async (req, reply) => {
       const p = await tenantTx(req, async (tx) => {
@@ -259,7 +259,7 @@ export async function dealRoutes(base: FastifyInstance) {
     "/pipeline-stages/:id",
     {
       schema: { tags: ["deals"], params: Id, body: UpdateStageRequest, response: { 200: Pipeline } },
-      preHandler: requirePermission("customers.manage"),
+      preHandler: requirePermission("customers.manage", "pipelines.manage"),
     },
     async (req) =>
       tenantTx(req, async (tx) => {

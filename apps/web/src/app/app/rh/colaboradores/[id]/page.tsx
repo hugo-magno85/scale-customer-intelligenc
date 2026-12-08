@@ -10,6 +10,7 @@ import {
   type EmployeeList,
   type EmployeeStatus,
   type EmployeeDevelopment,
+  type EmployeePerformance,
   type EmployeeTimeline,
 } from "@sci/contracts";
 import Link from "next/link";
@@ -19,6 +20,7 @@ import { useState, type ReactNode } from "react";
 import { Panel } from "@/components/bi";
 import { EmployeeForm } from "@/components/hr-employee-form";
 import { BehavioralPanel, DevelopmentSection } from "@/components/hr-employee-dev";
+import { PerformanceSection } from "@/components/hr-perf";
 import { fmtDay, Kpi, StatusPill, tenure } from "@/components/hr";
 import { Button, Card, Empty, ErrorText, PageHeader } from "@/components/ui";
 import { useSession } from "@/lib/session";
@@ -57,6 +59,7 @@ export default function EmployeePage() {
   const { data: emp, error, reload } = useApi<Employee>(`/hr/employees/${id}`);
   const timeline = useApi<EmployeeTimeline>(`/hr/employees/${id}/timeline`);
   const dev = useApi<EmployeeDevelopment>(`/hr/employees/${id}/development`);
+  const perf = useApi<EmployeePerformance>(`/hr/employees/${id}/performance`);
   const team = useApi<EmployeeList>(emp && emp.directReports > 0 ? `/hr/employees?managerId=${id}` : null);
   const manage = can("hr.employees.manage");
 
@@ -147,6 +150,8 @@ export default function EmployeePage() {
           await Promise.all([dev.reload(), timeline.reload()]);
         }}
       />
+
+      <PerformanceSection perf={perf.data ?? null} self={emp.relation === "self"} />
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <Panel

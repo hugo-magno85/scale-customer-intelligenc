@@ -102,8 +102,9 @@ export function CompetencyCatalog({ manage }: { manage: boolean }) {
 /** Competências esperadas de um cargo, com edição (substitui o conjunto inteiro). */
 export function PositionCompetencies({ positionId, manage }: { positionId: string; manage: boolean }) {
   const current = useApi<PositionCompetency[]>(`/hr/positions/${positionId}/competencies`);
-  const catalog = useApi<Competency[]>(manage ? "/hr/competencies" : null);
   const [editing, setEditing] = useState<Record<string, number> | null>(null);
+  // O catálogo só é necessário na edição: carregar por cargo multiplicava as requisições da página.
+  const catalog = useApi<Competency[]>(manage && editing ? "/hr/competencies" : null);
   const [error, setError] = useState<string | null>(null);
 
   function startEdit() {

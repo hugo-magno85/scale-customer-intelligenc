@@ -239,8 +239,19 @@ export const ActionTask = z.object({
   recommendation: z.string().nullable(),
   createdAt: z.string(),
   completedAt: z.string().nullable(),
+  /** Tempo registrado no cronômetro por todas as pessoas, em segundos (inclui o que está rodando). */
+  trackedSeconds: z.number().int(),
+  /** Início do cronômetro de quem consulta nesta tarefa, se estiver rodando. */
+  runningSince: z.string().nullable(),
 });
 export type ActionTask = z.infer<typeof ActionTask>;
+
+export const TaskTimer = z.object({
+  taskId: Uuid,
+  taskTitle: z.string(),
+  startedAt: z.string(),
+});
+export type TaskTimer = z.infer<typeof TaskTimer>;
 
 export const CreateTaskRequest = z.object({
   title: z.string().trim().min(2).max(300),

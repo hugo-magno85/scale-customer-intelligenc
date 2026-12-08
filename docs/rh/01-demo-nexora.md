@@ -40,7 +40,9 @@ cd /opt/academia-scale/scale-customer-intelligence/staging
 | FEEDBACKS                               | `hr_feedbacks` (compartilhados)                         | importada (Etapa 2)         |
 | TREINAMENTOS                            | `hr_trainings` (catálogo, sem inscrições)               | importada (Etapa 2)         |
 | ONBOARDING                              | etapa futura                                            | na base, aguardando a etapa |
-| AVALIACOES, 9BOX, METAS                 | Etapa 3                                                 | na base, aguardando a etapa |
+| AVALIACOES                              | `hr_review_cycles` + `hr_reviews`                       | importada (Etapa 3)         |
+| 9BOX                                    | `hr_ninebox_placements` (origem "importado")            | importada (Etapa 3)         |
+| METAS                                   | `hr_goals`                                              | importada (Etapa 3)         |
 | PESQUISAS_CLIMA, RESULTADOS_CLIMA, ENPS | Etapa 4                                                 | na base, aguardando a etapa |
 
 Ajustes feitos na conversão:
@@ -59,6 +61,15 @@ Ajustes feitos na conversão:
 - **Competências:** as 18 da matriz, mais Gestão do tempo, Liderança, Orientação ao cliente e Priorização, citadas
   em PDI, feedbacks e treinamentos; essas quatro entram como comportamentais, com o tipo marcado "a confirmar".
 - **Treinamentos:** só o catálogo. A planilha não traz inscrições e nenhuma é inventada.
+- **Avaliações:** um ciclo "2026 - 2º semestre" (01/07 a 31/12/2026), deixado **aberto** porque 10 avaliações
+  estão pendentes. As 40 concluídas entram com autoavaliação, nota do gestor, competências de destaque e a
+  desenvolver, resumo e avaliador (o usuário do avaliador da planilha; vazio em 8 linhas). As 10 pendentes entram
+  como "aguardando gestor", só com a autoavaliação: a nota do gestor de uma avaliação não concluída não é gravada.
+- **9Box:** as 100 posições entram com origem "importado" e a ação recomendada nas observações. O desempenho da
+  9Box bate com a nota do gestor nas 50 avaliações, e os quadrantes da planilha batem 100% com as faixas do SCI
+  (abaixo de 3 baixo; de 3 a 3,9 médio; 4 ou mais alto).
+- **Metas:** a planilha normaliza tudo com meta 100; o realizado é o próprio atingimento. Nenhum valor é
+  projetado.
 - A CLI imprime esses tratamentos ao final da importação.
 - **Campos que a planilha não traz** (tipo de contratação, modelo de trabalho, telefone) ficam como "não informado".
   Nada é inventado.
@@ -79,14 +90,25 @@ Ajustes feitos na conversão:
 8. **Feedbacks (Camila):** escreva um feedback; ele fica como rascunho, só ela vê, até confirmar o compartilhamento.
 9. **Cargos e Competências / Treinamentos (Fernanda):** matriz de competências por cargo e catálogo ligado às
    competências; inscreva alguém e marque como concluído.
-10. **Menu com as próximas etapas** (avaliação, 9Box, clima, assistente de IA): a base já está pronta para elas.
+10. **Avaliação de Desempenho:** como Fernanda, veja o ciclo da base com as pendentes "aguardando gestor". Como
+    Camila, avalie alguém da equipe (nota, competências, resumo, com confirmação). Como Mariana, veja a própria
+    avaliação: a nota do gestor só aparece porque está concluída.
+11. **Matriz 9Box:** Fernanda vê a empresa, Camila só a equipe (nenhuma das duas se vê); clique num nome para a
+    sugestão e para reposicionar. Mariana vê o aviso de que a 9Box é da liderança.
+12. **Metas:** Fernanda vê o atingimento por departamento; Camila define meta para a equipe; Mariana atualiza o
+    realizado da própria meta.
+13. **Tarefas:** alterne Lista e Kanban, arraste um card de coluna e use o cronômetro (play/pausa) para registrar
+    o tempo. Como Mariana, o botão de criar funil não aparece no Funil de negócios.
+14. **Menu com as próximas etapas** (clima, assistente de IA): a base já está pronta para elas.
 
 ## Testes
 
 - `apps/api/test/demo-rh.test.ts`: importação, reimportação, logins, escopo de cada pessoa comparado com a
   planilha, tarefas atrasadas, movimentações, desligamento e reativação, estrutura e isolamento entre empresas;
   Etapa 2: compartilhamento do perfil, predominante recalculado, PDI ligado só a tarefas da própria pessoa e
-  sincronizado, ciclo rascunho → compartilhado do feedback, inscrições e matriz por cargo.
-- Roteiro de interface (Playwright) com as três pessoas e no celular: 38 verificações (Etapas 1 e 2), todas
-  passando em 08/12/2026. Ele encontrou e motivou a correção de um bug: o formulário de edição abria antes das listas carregarem
+  sincronizado, ciclo rascunho → compartilhado do feedback, inscrições e matriz por cargo; Etapa 3: notas da
+  planilha por perfil, autoavaliação e avaliação do gestor num ciclo novo, ciclo encerrado, 9Box sem a própria
+  posição, metas (gestor define, pessoa atualiza só o realizado) e isolamento.
+- Roteiro de interface (Playwright) com as três pessoas e no celular: 61 verificações (Etapas 1, 2 e 3, Tarefas
+  em kanban com cronômetro e a restrição de funil), todas passando em 08/12/2026. Ele encontrou e motivou a correção de um bug: o formulário de edição abria antes das listas carregarem
   e podia apagar departamento e cargo ao salvar.

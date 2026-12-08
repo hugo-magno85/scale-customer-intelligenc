@@ -45,6 +45,8 @@ export default function FunilPage() {
 function Funil() {
   const { can } = useSession();
   const canManage = can("customers.manage");
+  // Criar funil e mexer nas etapas é de administrador ou gestor; o colaborador só trabalha os negócios.
+  const canPipelines = canManage && can("pipelines.manage");
   const params = useSearchParams();
   const pipes = useApi<Pipeline[]>("/pipelines");
   const members = useApi<TenantMember[]>(can("users.read") ? "/members" : null);
@@ -135,14 +137,16 @@ function Funil() {
               />
               {canManage && (
                 <>
-                  {!mirrored && (
+                  {canPipelines && !mirrored && (
                     <Button variant="ghost" onClick={() => setDialog("stages")} aria-label="Etapas do funil">
                       <Settings2 size={15} /> Etapas
                     </Button>
                   )}
-                  <Button variant="ghost" onClick={() => setDialog("pipeline")}>
-                    <Plus size={15} /> Funil
-                  </Button>
+                  {canPipelines && (
+                    <Button variant="ghost" onClick={() => setDialog("pipeline")}>
+                      <Plus size={15} /> Funil
+                    </Button>
+                  )}
                   {!mirrored && (
                     <Button
                       onClick={() => {
@@ -173,7 +177,7 @@ function Funil() {
 
       {pipes.data.length === 0 ? (
         <Empty title="Nenhum funil criado ainda">
-          {canManage ? (
+          {canPipelines ? (
             <>
               Crie o primeiro funil (por exemplo, Renovação ou Expansão) com as etapas da sua operação.
               <div className="mt-4">

@@ -7,6 +7,7 @@ let tenant = "";
 let otherTenant = "";
 let admin = "";
 let analyst = "";
+let csUser = "";
 let other = "";
 let customerId = "";
 let otherCustomerId = "";
@@ -39,6 +40,13 @@ beforeAll(async () => {
     roleId: roles.find((r: { systemKey: string }) => r.systemKey === "analyst").id,
   });
   analyst = await login(ctx, "ivo@funil.com", "senha-do-ivo-segura");
+  await a.post("/members", {
+    name: "Cris CS",
+    email: "cris@funil.com",
+    password: "senha-da-cris-segura",
+    roleId: roles.find((r: { systemKey: string }) => r.systemKey === "cs").id,
+  });
+  csUser = await login(ctx, "cris@funil.com", "senha-da-cris-segura");
   customerId = (await a.post("/customers", { name: "ACME Ltda" })).json().id;
   otherCustomerId = (
     await client(ctx, other, otherTenant).post("/customers", { name: "Cliente da Outra" })
@@ -67,6 +75,15 @@ describe("funil de negócios (kanban)", () => {
     stages = r.json().stages;
     expect(stages.map((s) => s.kind)).toEqual(["open", "open", "won", "lost"]);
     expect((await a.get("/pipelines")).json()).toHaveLength(1);
+  });
+
+  it("colaborador (CS) não cria funil nem altera etapas, mas vê o quadro", async () => {
+    const c = client(ctx, csUser, tenant);
+    expect((await c.post("/pipelines", { name: "Do CS", stages: [{ name: "A" }] })).statusCode).toBe(403);
+    expect((await c.post(`/pipelines/${pipelineId}/stages`, { name: "Nova" })).statusCode).toBe(403);
+    expect((await c.patch(`/pipeline-stages/${stages[0]!.id}`, { name: "X" })).statusCode).toBe(403);
+    // ver e trabalhar os negócios continua liberado
+    expect((await c.get(`/pipelines/${pipelineId}/board`)).statusCode).toBe(200);
   });
 
   it("card nasce ligado à empresa da carteira e aparece no quadro e no cliente", async () => {

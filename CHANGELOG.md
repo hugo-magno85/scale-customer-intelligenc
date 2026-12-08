@@ -4,6 +4,20 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Não lançado]
 
+### RH | Gestão de Pessoas — Etapa 3 (desempenho)
+
+- Avaliação de desempenho por ciclos: autoavaliação e avaliação do gestor (nota, competência de destaque e a desenvolver, resumo). A pessoa vê a nota do gestor só com a avaliação concluída; ciclo encerrado não aceita mudanças.
+- Matriz 9Box para a liderança (RH vê a empresa, gestor vê a equipe; ninguém vê a própria posição), com histórico de posições, sugestão por quadrante e aviso de que não decide sozinha.
+- Gestão de metas: gestor define, a pessoa atualiza só o realizado; atingimento calculado e média por departamento.
+- Ficha do colaborador com a seção Desempenho (última avaliação, metas e 9Box quando permitido).
+- Base Nexora importa AVALIACOES, 9BOX e METAS, com os tratamentos documentados. Detalhes em `docs/rh/03-etapa3-desempenho.md`.
+
+### Tarefas e Funil
+
+- Tarefas em Kanban além da lista, com arrastar entre colunas, filtro "Só as minhas" e cronômetro por tarefa (um por pessoa, pausa automática ao concluir).
+- Nova permissão `pipelines.manage`: só administrador e gestor criam funis e alteram etapas; o colaborador continua trabalhando os negócios.
+- Cargos e Competências carrega o catálogo de competências só ao editar um cargo (antes era uma requisição por cargo).
+
 ### RH | Gestão de Pessoas — Etapa 2 (desenvolvimento)
 
 - Perfil comportamental com questionário próprio de 24 afirmações, inspirado em DISC, com aviso de uso (não decide contratação, promoção ou desligamento). Só a pessoa responde; compartilhar com a cadeia de gestão é opcional e o RH autorizado (`hr.behavioral.read`) consulta com auditoria.

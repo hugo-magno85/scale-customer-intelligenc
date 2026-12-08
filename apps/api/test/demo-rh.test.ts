@@ -15,6 +15,9 @@ const tasks = NEXORA_RH.TAREFAS_CRM as DemoRow[];
 const pdi = NEXORA_RH.PDI as DemoRow[];
 const disc = NEXORA_RH.DISC as DemoRow[];
 const feedbacks = NEXORA_RH.FEEDBACKS as DemoRow[];
+const reviews = NEXORA_RH.AVALIACOES as DemoRow[];
+const nineRows = NEXORA_RH["9BOX"] as DemoRow[];
+const goalRows = NEXORA_RH.METAS as DemoRow[];
 const cookie: Record<string, string> = {};
 const as = (who: string) => client(ctx, cookie[who]!, demo.tenantId);
 
@@ -48,7 +51,9 @@ describe("Base demonstrativa Nexora — importação", () => {
     expect(demo).toMatchObject({ departments: 8, positions: 33, employees: 100, users: 100 });
     // 80 tarefas da planilha + as tarefas criadas para ações de PDI sem tarefa própria
     expect(demo.tasks).toBeGreaterThanOrEqual(80);
-    expect(demo.pendingSheets).toEqual(expect.arrayContaining(["AVALIACOES", "9BOX", "ENPS", "METAS"]));
+    expect(demo.pendingSheets).toEqual(expect.arrayContaining(["ENPS", "PESQUISAS_CLIMA"]));
+    for (const done of ["AVALIACOES", "9BOX", "METAS"]) expect(demo.pendingSheets).not.toContain(done);
+    expect(demo).toMatchObject({ reviews: reviews.length, ninebox: nineRows.length, goals: goalRows.length });
     expect(demo.pendingSheets).not.toContain("DISC");
     expect(demo).toMatchObject({
       behavioralProfiles: disc.length,
@@ -336,6 +341,155 @@ describe("Base demonstrativa Nexora — RH ponta a ponta", () => {
     ).toBe(403);
   });
 
+  it("Etapa 3: avaliação de desempenho com a visão de cada perfil", async () => {
+    const cycles = (await as("fernanda").get("/hr/review-cycles")).json();
+    expect(cycles).toHaveLength(1);
+    expect(cycles[0]).toMatchObject({
+      name: "2026 - 2º semestre",
+      status: "open",
+      total: reviews.length,
+      completed: reviews.filter((r) => r.status === "Concluída").length,
+    });
+    // a colaboradora vê só a própria avaliação, com a nota do gestor porque está concluída
+    const mine = (await as("mariana").get("/hr/reviews")).json();
+    expect(mine).toHaveLength(1);
+    const src = reviews.find((r) => r.colaborador === "Mariana Barbosa")!;
+    expect(mine[0]).toMatchObject({
+      employeeName: "Mariana Barbosa",
+      relation: "self",
+      status: "completed",
+      selfScore: src.autoavaliacao_1a5,
+      managerScore: src.gestor_1a5,
+      canManagerReview: false,
+    });
+    // a gestora vê só a própria e as da equipe
+    const camila = (await as("camila").get("/hr/reviews")).json();
+    const scope = new Set(["Camila Rocha", ...teamOf("Camila Rocha")]);
+    expect(camila.length).toBeGreaterThan(0);
+    for (const r of camila) expect(scope.has(r.employeeName)).toBe(true);
+    // o RH abre um ciclo novo: todos os ativos recebem avaliação pendente
+    expect((await as("camila").post("/hr/review-cycles", { name: "Ciclo teste" })).statusCode).toBe(403);
+    const c = await as("fernanda").post("/hr/review-cycles", { name: "Ciclo teste" });
+    expect(c.statusCode).toBe(201);
+    expect((await as("fernanda").post("/hr/review-cycles", { name: "ciclo TESTE" })).statusCode).toBe(409);
+    const cycleId = c.json().id;
+    const mineNew = (await as("mariana").get(`/hr/reviews?cycleId=${cycleId}`)).json()[0];
+    expect(mineNew).toMatchObject({ status: "pending", canSelfReview: true });
+    // ninguém faz a autoavaliação de outra pessoa nem avalia a si mesmo como gestor
+    expect((await as("camila").post(`/hr/reviews/${mineNew.id}/self`, { score: 5 })).statusCode).toBe(403);
+    const self = await as("mariana").post(`/hr/reviews/${mineNew.id}/self`, {
+      score: 3.5,
+      comment: "Evoluí",
+    });
+    expect(self.statusCode).toBe(200);
+    expect(self.json()).toMatchObject({ status: "self_done", selfScore: 3.5, managerScore: null });
+    expect(
+      (await as("mariana").post(`/hr/reviews/${mineNew.id}/manager`, { score: 5, summary: "x" })).statusCode,
+    ).toBe(403);
+    const done = await as("camila").post(`/hr/reviews/${mineNew.id}/manager`, {
+      score: 3.8,
+      summary: "Boa evolução no atendimento.",
+    });
+    expect(done.statusCode).toBe(200);
+    expect(done.json()).toMatchObject({ status: "completed", managerScore: 3.8 });
+    expect((await as("mariana").get(`/hr/reviews?cycleId=${cycleId}`)).json()[0].managerScore).toBe(3.8);
+    // concluída não aceita nova autoavaliação; ciclo encerrado não aceita mais nada
+    expect((await as("mariana").post(`/hr/reviews/${mineNew.id}/self`, { score: 2 })).statusCode).toBe(400);
+    expect(
+      (await as("fernanda").patch(`/hr/review-cycles/${cycleId}`, { status: "closed" })).statusCode,
+    ).toBe(200);
+    const pendingOther = (await as("camila").get(`/hr/reviews?cycleId=${cycleId}&status=pending`))
+      .json()
+      .find((r: { relation: string }) => r.relation === "team");
+    expect(
+      (await as("camila").post(`/hr/reviews/${pendingOther.id}/manager`, { score: 3, summary: "x" }))
+        .statusCode,
+    ).toBe(400);
+  });
+
+  it("Etapa 3: a 9Box é da liderança e ninguém vê a própria posição", async () => {
+    const all = (await as("fernanda").get("/hr/ninebox")).json();
+    const fernandaRow = nineRows.find((r) => r.colaborador === "Fernanda Lima");
+    expect(all.placements.length + all.unplaced.length).toBe(99);
+    expect(all.placements.length).toBe(nineRows.length - (fernandaRow ? 1 : 0));
+    expect(all.placements.some((p: { employeeName: string }) => p.employeeName === "Fernanda Lima")).toBe(
+      false,
+    );
+    const team = (await as("camila").get("/hr/ninebox")).json();
+    const names = team.placements.map((p: { employeeName: string }) => p.employeeName);
+    expect(names).not.toContain("Camila Rocha");
+    for (const n of names) expect(teamOf("Camila Rocha")).toContain(n);
+    expect((await as("mariana").get("/hr/ninebox")).json().placements).toHaveLength(0);
+    const mar = (await as("mariana").get("/hr/employees")).json().items[0];
+    expect((await as("mariana").get(`/hr/employees/${mar.id}/performance`)).json().ninebox).toBeNull();
+    expect((await as("camila").get(`/hr/employees/${mar.id}/performance`)).json().ninebox).not.toBeNull();
+    // posicionar: nunca a si mesmo; colaboradora não posiciona ninguém
+    const cam = (await as("camila").get("/hr/employees?limit=500"))
+      .json()
+      .items.find((e: { relation: string }) => e.relation === "self");
+    expect(cam.fullName).toBe("Camila Rocha");
+    expect(
+      (await as("camila").post("/hr/ninebox", { employeeId: cam.id, performance: 5, potential: 5 }))
+        .statusCode,
+    ).toBe(403);
+    expect(
+      (await as("mariana").post("/hr/ninebox", { employeeId: mar.id, performance: 5, potential: 5 }))
+        .statusCode,
+    ).toBe(403);
+    const placed = await as("camila").post("/hr/ninebox", {
+      employeeId: mar.id,
+      performance: 3.8,
+      potential: 4.2,
+      notes: "Após o ciclo teste",
+    });
+    expect(placed.statusCode).toBe(201);
+    expect((await as("fernanda").get(`/hr/employees/${mar.id}/performance`)).json().ninebox).toMatchObject({
+      performance: 3.8,
+      potential: 4.2,
+      source: "manual",
+    });
+  });
+
+  it("Etapa 3: metas — gestor define, a pessoa atualiza só o realizado", async () => {
+    const all = (await as("fernanda").get("/hr/goals")).json();
+    expect(all).toHaveLength(goalRows.length);
+    for (const g of all) {
+      const src = goalRows.find((r) => r.colaborador === g.employeeName && r.indicador === g.indicator)!;
+      expect(g.attainmentPct).toBe(src.atingimento_pct);
+    }
+    const mine = (await as("mariana").get("/hr/goals")).json();
+    expect(mine.every((g: { employeeName: string }) => g.employeeName === "Mariana Barbosa")).toBe(true);
+    expect(mine[0]).toMatchObject({ canManage: false, canUpdateActual: true });
+    expect((await as("mariana").patch(`/hr/goals/${mine[0].id}`, { target: 50 })).statusCode).toBe(403);
+    const upd = await as("mariana").patch(`/hr/goals/${mine[0].id}`, { actual: 95 });
+    expect(upd.statusCode).toBe(200);
+    expect(upd.json()).toMatchObject({ actual: 95, attainmentPct: 95 });
+    const mar = (await as("mariana").get("/hr/employees")).json().items[0];
+    expect(
+      (
+        await as("mariana").post("/hr/goals", {
+          employeeId: mar.id,
+          period: "2027 - Q1",
+          indicator: "X",
+          target: 10,
+        })
+      ).statusCode,
+    ).toBe(403);
+    const g = await as("camila").post("/hr/goals", {
+      employeeId: mar.id,
+      period: "2027 - Q1",
+      indicator: "Clientes ativos",
+      target: 40,
+    });
+    expect(g.statusCode).toBe(201);
+    expect(g.json()).toMatchObject({ attainmentPct: null, canManage: true });
+    const outsider = all.find(
+      (x: { employeeName: string }) =>
+        !teamOf("Camila Rocha").includes(x.employeeName) && x.employeeName !== "Camila Rocha",
+    );
+    expect((await as("camila").patch(`/hr/goals/${outsider.id}`, { actual: 1 })).statusCode).toBe(404);
+  });
+
   it("isolamento: outras empresas não veem a Nexora", async () => {
     const s = client(ctx, await login(ctx, "super@scale.com", "super-senha-segura"));
     const other = (
@@ -354,6 +508,9 @@ describe("Base demonstrativa Nexora — RH ponta a ponta", () => {
     expect((await z.get("/hr/development-plans")).json()).toHaveLength(0);
     expect((await z.get("/hr/feedbacks")).json()).toHaveLength(0);
     expect((await z.get("/hr/trainings")).json()).toHaveLength(0);
+    expect((await z.get("/hr/review-cycles")).json()).toHaveLength(0);
+    expect((await z.get("/hr/goals")).json()).toHaveLength(0);
+    expect((await z.get("/hr/ninebox")).json().placements).toHaveLength(0);
     void DEMO_SLUG;
   });
 });

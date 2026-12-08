@@ -17,3 +17,4 @@ export * from "./service-keys.js";
 export * from "./inactivity.js";
 export * from "./hr.js";
 export * from "./hr-development.js";
+export * from "./hr-performance.js";

@@ -13,8 +13,9 @@ import { NEXORA_RH, type DemoRow } from "./nexora-rh.data.js";
  * - Etapa 1: departamentos, cargos, 100 colaboradores com usuário vinculado, hierarquia e as
  *   tarefas em `action_tasks`;
  * - Etapa 2: competências e matriz por cargo, perfil comportamental (DISC), PDI (ações viram
- *   tarefas), feedbacks e catálogo de treinamentos.
- * As demais abas (avaliações, 9Box, clima, eNPS, metas, onboarding) ficam na base e são
+ *   tarefas), feedbacks e catálogo de treinamentos;
+ * - Etapa 3: ciclo de avaliação, avaliações, 9Box e metas.
+ * As demais abas (clima, eNPS, onboarding) ficam na base e são
  * carregadas quando a etapa correspondente existir. Inconsistências da base são tratadas de
  * forma explícita e devolvidas em `notes` (nada é inventado).
  */
@@ -73,6 +74,9 @@ export interface DemoResult {
   planActions: number;
   feedbacks: number;
   trainings: number;
+  reviews: number;
+  ninebox: number;
+  goals: number;
   notes: string[];
   logins: DemoLogin[];
   pendingSheets: string[];
@@ -85,6 +89,11 @@ export interface DemoResult {
 async function wipeExisting(tx: Tx, id: string) {
   await switchTenant(tx, id);
   for (const t of [
+    "hr_goals",
+    "hr_ninebox_placements",
+    "hr_reviews",
+    "hr_review_cycles",
+    "task_time_entries",
     "hr_training_enrollments",
     "hr_trainings",
     "hr_feedbacks",
@@ -440,6 +449,99 @@ export async function importNexoraDemo(
     }
     notes.push("Treinamentos: a base traz só o catálogo, sem inscrições; nenhuma inscrição foi criada.");
 
+    // ---------------------------------------------------------------------------------
+    // Etapa 3 — desempenho
+    // ---------------------------------------------------------------------------------
+    const reviewRows = rows("AVALIACOES");
+    const cycleName = String(reviewRows[0]?.ciclo ?? "2026 - 2º semestre");
+    const pendingReviews = reviewRows.filter((a) => String(a.status) !== "Concluída").length;
+    const cyc = await tx.execute<{
+      id: string;
+    }>(sql`INSERT INTO hr_review_cycles (tenant_id, name, starts_on, ends_on, status)
+      VALUES (${tenantId}, ${cycleName}, '2026-07-01', '2026-12-31', ${pendingReviews ? "open" : "closed"})
+      RETURNING id`);
+    const cycleId = cyc.rows[0]!.id;
+    let reviews = 0;
+    for (const a of reviewRows) {
+      const emp = empId.get(String(a.employee_id));
+      if (!emp) continue;
+      const done = String(a.status) === "Concluída";
+      const reviewer = str(a.avaliador) ? byName.get(String(a.avaliador)) : undefined;
+      const reviewerUser = reviewer
+        ? userOf.get(String(people.find((p) => String(p.nome) === String(a.avaliador))?.employee_id))
+        : undefined;
+      if (done) {
+        await tx.execute(sql`INSERT INTO hr_reviews
+            (tenant_id, cycle_id, employee_id, status, self_score, self_submitted_at, manager_score,
+             highlight_competency_id, develop_competency_id, summary, reviewer_user_id, completed_at)
+          VALUES (${tenantId}, ${cycleId}, ${emp}, 'completed', ${Number(a.autoavaliacao_1a5)}, '2026-11-15',
+            ${Number(a.gestor_1a5)}, ${compId.get(String(a.competencia_destaque)) ?? null},
+            ${compId.get(String(a.competencia_desenvolver)) ?? null}, ${String(a.resumo)},
+            ${reviewerUser ?? null}, '2026-11-30')`);
+      } else {
+        // Pendente: a autoavaliação foi enviada; a avaliação do gestor ainda não foi concluída.
+        await tx.execute(sql`INSERT INTO hr_reviews
+            (tenant_id, cycle_id, employee_id, status, self_score, self_submitted_at)
+          VALUES (${tenantId}, ${cycleId}, ${emp}, 'self_done', ${Number(a.autoavaliacao_1a5)}, '2026-11-15')`);
+      }
+      reviews++;
+    }
+    if (pendingReviews) {
+      notes.push(
+        `Avaliações: ${pendingReviews} de ${reviewRows.length} estão "Pendente" na base. Entram com a autoavaliação ` +
+          `enviada e aguardando o gestor; a nota do gestor que a planilha traz para elas não é gravada como avaliação ` +
+          `concluída (ela aparece só como desempenho na 9Box, que é outra aba). O ciclo fica aberto.`,
+      );
+    }
+    const withoutReview = people.length - reviewRows.length;
+    if (withoutReview > 0) {
+      notes.push(
+        `Avaliações: ${withoutReview} pessoas não têm avaliação na base; nenhuma avaliação foi criada para elas.`,
+      );
+    }
+
+    // 9Box: posição importada (desempenho × potencial) com as faixas do SCI.
+    const band = (v: number) => (v < 3 ? "Baixo" : v < 4 ? "Médio" : "Alto");
+    let ninebox = 0;
+    let quadrantMismatch = 0;
+    for (const b of rows("9BOX")) {
+      const emp = empId.get(String(b.employee_id));
+      if (!emp) continue;
+      const perf = Number(b.desempenho_1a5);
+      const pot = Number(b.potencial_1a5);
+      if (`Desempenho ${band(perf)} / Potencial ${band(pot)}` !== String(b.quadrante_demo))
+        quadrantMismatch++;
+      await tx.execute(sql`INSERT INTO hr_ninebox_placements
+          (tenant_id, employee_id, cycle_id, performance, potential, notes, source, placed_at)
+        VALUES (${tenantId}, ${emp}, ${cycleId}, ${perf}, ${pot},
+          ${str(b.acao_recomendada) ? `Encaminhamento da base: ${b.acao_recomendada}` : null}, 'imported', '2026-11-30')`);
+      ninebox++;
+    }
+    notes.push(
+      quadrantMismatch
+        ? `9Box: ${quadrantMismatch} posições têm quadrante diferente do calculado pelas faixas do SCI; vale o cálculo.`
+        : "9Box: os quadrantes da base batem com as faixas do SCI (abaixo de 3 baixo, de 3 a 3,9 médio, 4 ou mais alto).",
+    );
+
+    // Metas: a base traz metas normalizadas (meta = 100) e o realizado na mesma escala.
+    let goals = 0;
+    let attainmentMismatch = 0;
+    for (const g of rows("METAS")) {
+      const emp = empId.get(String(g.employee_id));
+      if (!emp) continue;
+      const target = Number(g.meta);
+      const actual = g.realizado === null ? null : Number(g.realizado);
+      if (actual !== null && Math.round((actual / target) * 100) !== Number(g.atingimento_pct))
+        attainmentMismatch++;
+      await tx.execute(sql`INSERT INTO hr_goals (tenant_id, employee_id, period, indicator, target, actual, created_at)
+        VALUES (${tenantId}, ${emp}, ${String(g.periodo)}, ${String(g.indicador)}, ${target}, ${actual}, '2026-10-01')`);
+      goals++;
+    }
+    notes.push(
+      `Metas: a base traz todas as metas normalizadas em 100 (inclusive as em R$), então o realizado é lido como ` +
+        `índice de atingimento.${attainmentMismatch ? ` ${attainmentMismatch} linhas têm atingimento diferente de realizado ÷ meta; vale o cálculo.` : ""}`,
+    );
+
     await tx.execute(sql`INSERT INTO audit_logs (tenant_id, action, entity_type, entity_id, metadata)
       VALUES (${tenantId}, 'demo.imported', 'tenant', ${tenantId},
         ${JSON.stringify({ base: "nexora-rh", employees: people.length, tasks, matrix, planActions, feedbacks })}::jsonb)`);
@@ -456,6 +558,9 @@ export async function importNexoraDemo(
       "PDI",
       "FEEDBACKS",
       "TREINAMENTOS",
+      "AVALIACOES",
+      "9BOX",
+      "METAS",
     ]);
     return {
       tenantId,
@@ -470,6 +575,9 @@ export async function importNexoraDemo(
       planActions,
       feedbacks,
       trainings,
+      reviews,
+      ninebox,
+      goals,
       notes,
       logins,
       pendingSheets: Object.keys(NEXORA_RH).filter((s) => !imported.has(s)),
