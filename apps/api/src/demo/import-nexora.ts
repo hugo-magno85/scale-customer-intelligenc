@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { sql, tenantMemberships, tenants, type Database, type Tx } from "@sci/db";
 import { hashPassword } from "@sci/security";
+import { predominantOf } from "@sci/contracts";
 import { createDefaultRoles, switchTenant } from "../lib/tenant-setup.js";
 import { NEXORA_RH, type DemoRow } from "./nexora-rh.data.js";
 
@@ -8,10 +9,14 @@ import { NEXORA_RH, type DemoRow } from "./nexora-rh.data.js";
  * Cria a empresa de demonstração "Nexora Tecnologia" a partir da base sintética de RH.
  * Uso exclusivo em homologação/desenvolvimento (a CLI recusa produção).
  *
- * Importa o que o SCI já suporta (Etapa 1 do RH + tarefas existentes): departamentos, cargos,
- * 100 colaboradores com usuário vinculado, hierarquia e as tarefas em `action_tasks`.
- * As demais abas (DISC, PDI, avaliações, 9Box, feedbacks, clima, eNPS, metas, treinamentos,
- * competências, onboarding) ficam na base e são carregadas quando a etapa correspondente existir.
+ * Importa o que o SCI já suporta:
+ * - Etapa 1: departamentos, cargos, 100 colaboradores com usuário vinculado, hierarquia e as
+ *   tarefas em `action_tasks`;
+ * - Etapa 2: competências e matriz por cargo, perfil comportamental (DISC), PDI (ações viram
+ *   tarefas), feedbacks e catálogo de treinamentos.
+ * As demais abas (avaliações, 9Box, clima, eNPS, metas, onboarding) ficam na base e são
+ * carregadas quando a etapa correspondente existir. Inconsistências da base são tratadas de
+ * forma explícita e devolvidas em `notes` (nada é inventado).
  */
 
 export const DEMO_SLUG = "nexora-demo";
@@ -62,6 +67,13 @@ export interface DemoResult {
   employees: number;
   users: number;
   tasks: number;
+  competencies: number;
+  behavioralProfiles: number;
+  plans: number;
+  planActions: number;
+  feedbacks: number;
+  trainings: number;
+  notes: string[];
   logins: DemoLogin[];
   pendingSheets: string[];
 }
@@ -72,6 +84,18 @@ export interface DemoResult {
  */
 async function wipeExisting(tx: Tx, id: string) {
   await switchTenant(tx, id);
+  for (const t of [
+    "hr_training_enrollments",
+    "hr_trainings",
+    "hr_feedbacks",
+    "hr_development_actions",
+    "hr_development_plans",
+    "hr_behavioral_profiles",
+    "hr_position_competencies",
+    "hr_competencies",
+  ]) {
+    await tx.execute(sql`DELETE FROM ${sql.identifier(t)} WHERE tenant_id = ${id}`);
+  }
   await tx.execute(sql`DELETE FROM action_tasks WHERE tenant_id = ${id}`);
   await tx.execute(sql`UPDATE hr_employees SET manager_id = NULL WHERE tenant_id = ${id}`);
   await tx.execute(sql`DELETE FROM hr_employee_events WHERE tenant_id = ${id}`);
@@ -195,6 +219,7 @@ export async function importNexoraDemo(
 
     // Tarefas no módulo de tarefas existente (action_tasks), atribuídas ao usuário do colaborador
     let tasks = 0;
+    const taskRef = new Map<string, { id: string; employee: string; pdi: boolean }>();
     for (const k of rows("TAREFAS_CRM")) {
       const owner = userOf.get(String(k.employee_id));
       if (!owner) continue;
@@ -207,18 +232,217 @@ export async function importNexoraDemo(
       ]
         .filter(Boolean)
         .join(" · ");
-      await tx.execute(sql`INSERT INTO action_tasks
+      const ins = await tx.execute<{ id: string }>(sql`INSERT INTO action_tasks
           (tenant_id, title, description, owner_user_id, due_date, priority, status, created_at, completed_at)
         VALUES (${tenantId}, ${String(k.titulo)}, ${desc}, ${owner}, ${str(k.prazo)}::date,
           ${PRIORITY[String(k.prioridade)] ?? "medium"}, ${status}, coalesce(${str(k.data_criacao)}::timestamptz, now()),
           -- a base não traz a data de conclusão: usa o prazo como referência
-          ${status === "done" ? str(k.prazo) : null}::timestamptz)`);
+          ${status === "done" ? str(k.prazo) : null}::timestamptz)
+        RETURNING id`);
+      taskRef.set(String(k.task_id), {
+        id: ins.rows[0]!.id,
+        employee: String(k.employee_id),
+        pdi: String(k.vinculo_rh) === "PDI",
+      });
       tasks++;
     }
 
+    // ---------------------------------------------------------------------------------
+    // Etapa 2 — desenvolvimento
+    // ---------------------------------------------------------------------------------
+    const notes: string[] = [];
+
+    // Competências: as da matriz por cargo + as citadas em PDI, feedbacks e treinamentos.
+    const compId = new Map<string, string>();
+    const compType = new Map<string, "technical" | "behavioral">();
+    for (const m of rows("MATRIZ_COMPETENCIAS")) {
+      compType.set(String(m.competencia), String(m.tipo) === "Técnica" ? "technical" : "behavioral");
+    }
+    const extra = new Set<string>();
+    for (const [sheet, col] of [
+      ["PDI", "competencia"],
+      ["FEEDBACKS", "competencia"],
+      ["TREINAMENTOS", "competencia"],
+    ] as const) {
+      for (const r of rows(sheet)) {
+        const c = str(r[col]);
+        if (c && !compType.has(c)) extra.add(c);
+      }
+    }
+    for (const [name, type] of compType) {
+      const r = await tx.execute<{ id: string }>(sql`INSERT INTO hr_competencies (tenant_id, name, type)
+        VALUES (${tenantId}, ${name}, ${type}) RETURNING id`);
+      compId.set(name, r.rows[0]!.id);
+    }
+    for (const name of extra) {
+      // Fora da matriz: a base não diz o tipo. Fica como comportamental e registrado na descrição.
+      const r = await tx.execute<{
+        id: string;
+      }>(sql`INSERT INTO hr_competencies (tenant_id, name, type, description)
+        VALUES (${tenantId}, ${name}, 'behavioral',
+          'Citada em PDI, feedback ou treinamento da base; não consta da matriz por cargo (tipo a confirmar).')
+        RETURNING id`);
+      compId.set(name, r.rows[0]!.id);
+    }
+    if (extra.size)
+      notes.push(`Competências fora da matriz, criadas como comportamentais: ${[...extra].join(", ")}.`);
+
+    // Matriz por cargo (o mesmo título de cargo vale em todos os departamentos em que existe).
+    let matrix = 0;
+    for (const m of rows("MATRIZ_COMPETENCIAS")) {
+      for (const [key, positionId] of posId) {
+        if (key.split("|")[1] !== String(m.cargo)) continue;
+        await tx.execute(sql`INSERT INTO hr_position_competencies (tenant_id, position_id, competency_id, expected_level)
+          VALUES (${tenantId}, ${positionId}, ${compId.get(String(m.competencia))!}, ${Number(m.nivel_esperado_1a5)})
+          ON CONFLICT DO NOTHING`);
+        matrix++;
+      }
+    }
+
+    // Perfil comportamental: o predominante é recalculado pelos percentuais (a coluna da base diverge).
+    let behavioralProfiles = 0;
+    let divergent = 0;
+    for (const d of rows("DISC")) {
+      const emp = empId.get(String(d.employee_id));
+      if (!emp) continue;
+      const pct = { D: Number(d.D_pct), I: Number(d.I_pct), S: Number(d.S_pct), C: Number(d.C_pct) };
+      const predominant = predominantOf(pct);
+      if (predominant !== String(d.predominante)) divergent++;
+      await tx.execute(sql`INSERT INTO hr_behavioral_profiles
+          (tenant_id, employee_id, source, d_pct, i_pct, s_pct, c_pct, predominant, shared_with_manager, assessed_at)
+        VALUES (${tenantId}, ${emp}, 'imported', ${pct.D}, ${pct.I}, ${pct.S}, ${pct.C}, ${predominant},
+          true, ${str(d.data_avaliacao)}::date)`);
+      behavioralProfiles++;
+    }
+    if (divergent) {
+      notes.push(
+        `DISC: em ${divergent} de ${behavioralProfiles} linhas a coluna "predominante" não bate com os percentuais; ` +
+          `o SCI usa o fator de maior percentual (empates aparecem com as duas letras). ` +
+          `Na demonstração os perfis ficam compartilhados com o gestor; no uso real o padrão é não compartilhar.`,
+      );
+    }
+
+    // PDI: um plano por colaborador; cada linha vira uma ação ligada a uma tarefa do colaborador.
+    const ACTION: Record<string, "not_started" | "in_progress" | "done"> = {
+      "Não iniciado": "not_started",
+      "Em andamento": "in_progress",
+      Concluído: "done",
+    };
+    const TASK_OF: Record<string, "pending" | "in_progress" | "done"> = {
+      not_started: "pending",
+      in_progress: "in_progress",
+      done: "done",
+    };
+    const usedTasks = new Set<string>();
+    const planOf = new Map<string, string>();
+    let planActions = 0;
+    let relinked = 0;
+    let created = 0;
+    const pdiRows = rows("PDI");
+    for (const p of pdiRows) {
+      const code = String(p.employee_id);
+      const emp = empId.get(code);
+      if (!emp) continue;
+      let plan = planOf.get(code);
+      if (!plan) {
+        const mine = pdiRows.filter((x) => String(x.employee_id) === code);
+        const allDone = mine.every((x) => ACTION[String(x.status)] === "done");
+        const r = await tx.execute<{
+          id: string;
+        }>(sql`INSERT INTO hr_development_plans (tenant_id, employee_id, title, status, created_at)
+          VALUES (${tenantId}, ${emp}, 'PDI 2026–2027', ${allDone ? "completed" : "active"}, '2026-10-01')
+          RETURNING id`);
+        plan = r.rows[0]!.id;
+        planOf.set(code, plan);
+      }
+      const status = ACTION[String(p.status)] ?? "not_started";
+      const progress = status === "done" ? 100 : Math.max(0, Math.min(100, Number(p.progresso_pct) || 0));
+      // 1) a tarefa citada, se for do próprio colaborador; 2) uma tarefa dele marcada como PDI; 3) nova tarefa.
+      const ref = taskRef.get(String(p.tarefa_crm_id));
+      let taskId: string | null = null;
+      if (ref && ref.employee === code && !usedTasks.has(ref.id)) taskId = ref.id;
+      if (!taskId) {
+        const own = [...taskRef.values()].find((t) => t.employee === code && t.pdi && !usedTasks.has(t.id));
+        if (own) {
+          taskId = own.id;
+          relinked++;
+        }
+      }
+      if (!taskId) {
+        const t = await tx.execute<{ id: string }>(sql`INSERT INTO action_tasks
+            (tenant_id, title, description, owner_user_id, due_date, priority, status, completed_at)
+          VALUES (${tenantId}, ${`PDI: ${String(p.acao)}`.slice(0, 300)},
+            ${`Objetivo: ${p.objetivo} · Indicador: ${p.indicador_sucesso} · Ref. ${p.pdi_id} (base demonstrativa)`},
+            ${userOf.get(code)!}, ${str(p.prazo)}::date, 'medium', ${TASK_OF[status]},
+            ${status === "done" ? str(p.prazo) : null}::timestamptz)
+          RETURNING id`);
+        taskId = t.rows[0]!.id;
+        created++;
+        tasks++;
+      }
+      usedTasks.add(taskId);
+      await tx.execute(sql`INSERT INTO hr_development_actions
+          (tenant_id, plan_id, competency_id, objective, action, responsible, success_indicator, due_date, status,
+           progress_pct, task_id)
+        VALUES (${tenantId}, ${plan}, ${compId.get(String(p.competencia)) ?? null}, ${String(p.objetivo)},
+          ${String(p.acao)}, ${str(p.responsavel)}, ${str(p.indicador_sucesso)}, ${str(p.prazo)}::date, ${status},
+          ${progress}, ${taskId})`);
+      planActions++;
+    }
+    const mismatched = pdiRows.filter((p) => {
+      const ref = taskRef.get(String(p.tarefa_crm_id));
+      return !ref || ref.employee !== String(p.employee_id);
+    }).length;
+    if (mismatched) {
+      notes.push(
+        `PDI: ${mismatched} de ${pdiRows.length} linhas apontam para tarefa de outra pessoa. ` +
+          `${relinked} foram ligadas a uma tarefa do próprio colaborador marcada como PDI e ${created} ganharam tarefa nova.`,
+      );
+    }
+
+    // Feedbacks: já registrados na base, entram como compartilhados. Feedback de par fica sem autor
+    // identificado (a base não diz quem é o par); o de gestor é atribuído ao gestor direto.
+    const managerUserOf = new Map<string, string>();
+    for (const e of people) {
+      const m = str(e.gestor_direto);
+      const mgr = m ? people.find((x) => String(x.nome) === m) : undefined;
+      if (mgr) managerUserOf.set(String(e.employee_id), userOf.get(String(mgr.employee_id))!);
+    }
+    const FB_TYPE: Record<string, "recognition" | "constructive" | "positive"> = {
+      Reconhecimento: "recognition",
+      Construtivo: "constructive",
+      Positivo: "positive",
+    };
+    let feedbacks = 0;
+    for (const f of rows("FEEDBACKS")) {
+      const code = String(f.employee_id);
+      const emp = empId.get(code);
+      if (!emp) continue;
+      const byManager = String(f.remetente) === "Gestor direto";
+      await tx.execute(sql`INSERT INTO hr_feedbacks
+          (tenant_id, employee_id, author_user_id, author_role, type, competency_id, content, agreed_action,
+           status, given_at, shared_at)
+        VALUES (${tenantId}, ${emp}, ${byManager ? (managerUserOf.get(code) ?? null) : null},
+          ${byManager ? "manager" : "peer"}, ${FB_TYPE[String(f.tipo)] ?? "positive"},
+          ${compId.get(String(f.competencia)) ?? null}, ${String(f.feedback)}, ${str(f.acao_combinada)},
+          'shared', ${str(f.data)}::date, ${str(f.data)}::timestamptz)`);
+      feedbacks++;
+    }
+
+    // Treinamentos: só o catálogo (a base não traz inscrições; nenhuma é inventada).
+    let trainings = 0;
+    for (const t of rows("TREINAMENTOS")) {
+      await tx.execute(sql`INSERT INTO hr_trainings (tenant_id, title, category, competency_id, format, hours, audience, status)
+        VALUES (${tenantId}, ${String(t.titulo)}, ${str(t.categoria)}, ${compId.get(String(t.competencia)) ?? null},
+          ${str(t.formato)}, ${t.carga_horaria_h === null ? null : Number(t.carga_horaria_h)}, ${str(t.publico)},
+          ${String(t.status) === "Disponível" ? "available" : "archived"})`);
+      trainings++;
+    }
+    notes.push("Treinamentos: a base traz só o catálogo, sem inscrições; nenhuma inscrição foi criada.");
+
     await tx.execute(sql`INSERT INTO audit_logs (tenant_id, action, entity_type, entity_id, metadata)
       VALUES (${tenantId}, 'demo.imported', 'tenant', ${tenantId},
-        ${JSON.stringify({ base: "nexora-rh", employees: people.length, tasks })}::jsonb)`);
+        ${JSON.stringify({ base: "nexora-rh", employees: people.length, tasks, matrix, planActions, feedbacks })}::jsonb)`);
 
     const imported = new Set([
       "leiaMe",
@@ -227,6 +451,11 @@ export async function importNexoraDemo(
       "CARGOS",
       "COLABORADORES",
       "TAREFAS_CRM",
+      "MATRIZ_COMPETENCIAS",
+      "DISC",
+      "PDI",
+      "FEEDBACKS",
+      "TREINAMENTOS",
     ]);
     return {
       tenantId,
@@ -235,6 +464,13 @@ export async function importNexoraDemo(
       employees: people.length,
       users: userOf.size,
       tasks,
+      competencies: compId.size,
+      behavioralProfiles,
+      plans: planOf.size,
+      planActions,
+      feedbacks,
+      trainings,
+      notes,
       logins,
       pendingSheets: Object.keys(NEXORA_RH).filter((s) => !imported.has(s)),
     };

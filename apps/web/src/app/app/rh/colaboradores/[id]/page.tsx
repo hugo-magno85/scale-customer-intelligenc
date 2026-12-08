@@ -9,6 +9,7 @@ import {
   type EmployeeEvent,
   type EmployeeList,
   type EmployeeStatus,
+  type EmployeeDevelopment,
   type EmployeeTimeline,
 } from "@sci/contracts";
 import Link from "next/link";
@@ -17,6 +18,7 @@ import { ArrowLeft, Pencil } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Panel } from "@/components/bi";
 import { EmployeeForm } from "@/components/hr-employee-form";
+import { BehavioralPanel, DevelopmentSection } from "@/components/hr-employee-dev";
 import { fmtDay, Kpi, StatusPill, tenure } from "@/components/hr";
 import { Button, Card, Empty, ErrorText, PageHeader } from "@/components/ui";
 import { useSession } from "@/lib/session";
@@ -54,6 +56,7 @@ export default function EmployeePage() {
   const [editing, setEditing] = useState(false);
   const { data: emp, error, reload } = useApi<Employee>(`/hr/employees/${id}`);
   const timeline = useApi<EmployeeTimeline>(`/hr/employees/${id}/timeline`);
+  const dev = useApi<EmployeeDevelopment>(`/hr/employees/${id}/development`);
   const team = useApi<EmployeeList>(emp && emp.directReports > 0 ? `/hr/employees?managerId=${id}` : null);
   const manage = can("hr.employees.manage");
 
@@ -134,16 +137,16 @@ export default function EmployeePage() {
           </dl>
         </Panel>
 
-        <Panel title="Desenvolvimento e performance" subtitle="Próximas etapas do módulo">
-          <ul className="space-y-2 text-sm text-ink-soft">
-            <li>Perfil comportamental, competências, PDI e feedbacks · Etapa 2</li>
-            <li>Avaliações, 9Box e metas · Etapa 3</li>
-          </ul>
-          <p className="mt-3 text-xs text-ink-soft">
-            Nada aqui é estimado: cada bloco aparece quando houver registros reais.
-          </p>
-        </Panel>
+        <BehavioralPanel dev={dev.data ?? null} self={emp.relation === "self"} />
       </div>
+
+      <DevelopmentSection
+        emp={emp}
+        dev={dev.data ?? null}
+        reload={async () => {
+          await Promise.all([dev.reload(), timeline.reload()]);
+        }}
+      />
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <Panel

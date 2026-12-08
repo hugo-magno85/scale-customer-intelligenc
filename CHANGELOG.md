@@ -4,6 +4,16 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Não lançado]
 
+### RH | Gestão de Pessoas — Etapa 2 (desenvolvimento)
+
+- Perfil comportamental com questionário próprio de 24 afirmações, inspirado em DISC, com aviso de uso (não decide contratação, promoção ou desligamento). Só a pessoa responde; compartilhar com a cadeia de gestão é opcional e o RH autorizado (`hr.behavioral.read`) consulta com auditoria.
+- Competências (técnicas e comportamentais) e matriz por cargo com nível esperado de 1 a 5.
+- PDI com ações; cada ação pode virar uma tarefa no módulo Tarefas da pessoa (uma por ação, sem duplicar), com a situação sincronizada. A pessoa atualiza o andamento; o gestor ou o RH alteram o resto.
+- Feedbacks com rascunho visível só ao autor e compartilhamento confirmado por ele. Compartilhado não muda nem some.
+- Catálogo de treinamentos ligado às competências, com inscrições da equipe.
+- Ficha do colaborador com perfil comportamental, competências esperadas, PDI, feedbacks e treinamentos.
+- Base Nexora passa a importar DISC, PDI, feedbacks, treinamentos e a matriz de competências, com os tratamentos das inconsistências da planilha documentados em `docs/rh/01-demo-nexora.md`. Detalhes da etapa em `docs/rh/02-etapa2-desenvolvimento.md`.
+
 ### Empresa de demonstração Nexora (RH)
 
 - Base sintética de RH (100 colaboradores, 8 departamentos, 33 cargos, 80 tarefas) e CLI `import-demo-rh`, com o script `infrastructure/scripts/demo-rh.sh` só para homologação. Detalhes em `docs/rh/01-demo-nexora.md`.

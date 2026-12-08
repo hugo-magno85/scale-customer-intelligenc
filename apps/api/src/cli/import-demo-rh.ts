@@ -40,6 +40,14 @@ try {
   console.warn(
     `  ${r.departments} departamentos · ${r.positions} cargos · ${r.employees} colaboradores · ${r.tasks} tarefas`,
   );
+  console.warn(
+    `  ${r.competencies} competências · ${r.behavioralProfiles} perfis DISC · ${r.plans} PDIs (${r.planActions} ações) · ` +
+      `${r.feedbacks} feedbacks · ${r.trainings} treinamentos`,
+  );
+  if (r.notes.length) {
+    console.warn("\nTratamentos aplicados à base:");
+    for (const n of r.notes) console.warn(`  - ${n}`);
+  }
   if (values["admin-email"]) console.warn(`  ${values["admin-email"]} entrou como administrador da Nexora`);
   console.warn("\nLogins da apresentação (anote agora; as senhas não ficam salvas em lugar nenhum):");
   for (const l of r.logins) console.warn(`  ${l.label.padEnd(42)} ${l.email}  senha: ${l.password}`);

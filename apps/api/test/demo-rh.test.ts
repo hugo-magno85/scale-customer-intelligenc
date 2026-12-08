@@ -12,6 +12,9 @@ let ctx: Ctx;
 let demo: DemoResult;
 const people = NEXORA_RH.COLABORADORES as DemoRow[];
 const tasks = NEXORA_RH.TAREFAS_CRM as DemoRow[];
+const pdi = NEXORA_RH.PDI as DemoRow[];
+const disc = NEXORA_RH.DISC as DemoRow[];
+const feedbacks = NEXORA_RH.FEEDBACKS as DemoRow[];
 const cookie: Record<string, string> = {};
 const as = (who: string) => client(ctx, cookie[who]!, demo.tenantId);
 
@@ -42,10 +45,18 @@ afterAll(async () => {
 
 describe("Base demonstrativa Nexora — importação", () => {
   it("importa a estrutura e as tarefas da planilha sem duplicar usuários", () => {
-    expect(demo).toMatchObject({ departments: 8, positions: 33, employees: 100, users: 100, tasks: 80 });
-    expect(demo.pendingSheets).toEqual(
-      expect.arrayContaining(["DISC", "PDI", "AVALIACOES", "9BOX", "FEEDBACKS", "ENPS", "METAS"]),
-    );
+    expect(demo).toMatchObject({ departments: 8, positions: 33, employees: 100, users: 100 });
+    // 80 tarefas da planilha + as tarefas criadas para ações de PDI sem tarefa própria
+    expect(demo.tasks).toBeGreaterThanOrEqual(80);
+    expect(demo.pendingSheets).toEqual(expect.arrayContaining(["AVALIACOES", "9BOX", "ENPS", "METAS"]));
+    expect(demo.pendingSheets).not.toContain("DISC");
+    expect(demo).toMatchObject({
+      behavioralProfiles: disc.length,
+      planActions: pdi.length,
+      feedbacks: feedbacks.length,
+      trainings: (NEXORA_RH.TREINAMENTOS as DemoRow[]).length,
+    });
+    expect(demo.notes.join(" ")).toMatch(/DISC/);
   });
 
   it("recusa reimportar sem --reset e recria com --reset", async () => {
@@ -116,7 +127,8 @@ describe("Base demonstrativa Nexora — RH ponta a ponta", () => {
     let checked = 0;
     for (const p of people.slice(0, 40)) {
       const mine = tasks.filter((t) => t.employee_id === p.employee_id);
-      if (!mine.length) continue;
+      // quem tem PDI ganhou tarefas de desenvolvimento além das da planilha
+      if (!mine.length || pdi.some((x) => x.employee_id === p.employee_id)) continue;
       const emp = list.items.find((e: { fullName: string }) => e.fullName === p.nome);
       const tl = (await as("fernanda").get(`/hr/employees/${emp.id}/timeline`)).json();
       const open = mine.filter((t) => t.status !== "Concluída");
@@ -177,6 +189,153 @@ describe("Base demonstrativa Nexora — RH ponta a ponta", () => {
     );
   });
 
+  it("Etapa 2: perfil comportamental respeita o compartilhamento e recalcula o predominante", async () => {
+    const all = (await as("fernanda").get("/hr/behavioral/team")).json();
+    expect(all.profiles).toHaveLength(100);
+    for (const p of all.profiles) {
+      const max = Math.max(p.d, p.i, p.s, p.c);
+      const expected = (["D", "I", "S", "C"] as const).filter((f) => p[f.toLowerCase()] === max).join("");
+      expect(p.predominant).toBe(expected);
+    }
+    const team = (await as("camila").get("/hr/behavioral/team")).json();
+    expect(team.profiles).toHaveLength(1 + teamOf("Camila Rocha").length);
+    // a colaboradora responde, não compartilha: a gestora deixa de ver os percentuais
+    const answers = Object.fromEntries(
+      Array.from({ length: 24 }, (_, i) => [`q${String(i + 1).padStart(2, "0")}`, i < 6 ? 5 : 2]),
+    );
+    const r = await as("mariana").post("/hr/behavioral/me", { answers, shareWithManager: false });
+    expect(r.statusCode).toBe(201);
+    expect(r.json()).toMatchObject({ source: "questionnaire", predominant: "D", sharedWithManager: false });
+    expect(r.json().d + r.json().i + r.json().s + r.json().c).toBe(100);
+    const after = (await as("camila").get("/hr/behavioral/team")).json();
+    expect(after.notVisible).toBe(1);
+    expect(after.profiles.some((p: { employeeName: string }) => p.employeeName === "Mariana Barbosa")).toBe(
+      false,
+    );
+    const mar = (await as("mariana").get("/hr/employees")).json().items[0];
+    const dev = (await as("camila").get(`/hr/employees/${mar.id}/development`)).json();
+    expect(dev).toMatchObject({ behavioral: null, behavioralState: "not_shared" });
+    // o RH autorizado continua vendo (com auditoria); colaborador não vê o de outros
+    expect((await as("fernanda").get(`/hr/employees/${mar.id}/development`)).json().behavioralState).toBe(
+      "visible",
+    );
+    expect((await as("mariana").get("/hr/behavioral/team")).json().profiles).toHaveLength(1);
+    // perfis são histórico: não há rota para editar percentuais
+    expect((await as("mariana").put("/hr/behavioral/me/share", { shared: true })).statusCode).toBe(200);
+    expect((await as("camila").get(`/hr/employees/${mar.id}/development`)).json().behavioralState).toBe(
+      "visible",
+    );
+  });
+
+  it("Etapa 2: PDI só aponta tarefas do próprio colaborador e sincroniza o status", async () => {
+    const plans = (await as("fernanda").get("/hr/development-plans")).json();
+    expect(plans.flatMap((p: { actions: unknown[] }) => p.actions)).toHaveLength(pdi.length);
+    const list = (await as("fernanda").get("/hr/employees?limit=500")).json();
+    for (const p of plans) {
+      const e = list.items.find((x: { id: string }) => x.id === p.employeeId);
+      const tl = (await as("fernanda").get(`/hr/employees/${e.id}/timeline`)).json();
+      for (const a of p.actions) {
+        expect(a.task).not.toBeNull();
+        expect(tl.tasks.items.map((t: { id: string }) => t.id)).toContain(a.task.id);
+      }
+    }
+    // gestora cria PDI e ação para a colaboradora; a ação vira tarefa dela
+    const mar = (await as("mariana").get("/hr/employees")).json().items[0];
+    expect(
+      (await as("mariana").post("/hr/development-plans", { employeeId: mar.id, title: "X" })).statusCode,
+    ).toBe(403);
+    const plan = (
+      await as("camila").post("/hr/development-plans", { employeeId: mar.id, title: "PDI 2027" })
+    ).json();
+    const withAction = (
+      await as("camila").post(`/hr/development-plans/${plan.id}/actions`, {
+        objective: "Autonomia em renovações",
+        action: "Conduzir duas renovações acompanhada",
+        dueDate: "2027-03-01",
+      })
+    ).json();
+    const action = withAction.actions[0];
+    expect(action.task).toMatchObject({ status: "pending" });
+    const tl = (await as("mariana").get(`/hr/employees/${mar.id}/timeline`)).json();
+    expect(tl.tasks.items.map((t: { id: string }) => t.id)).toContain(action.task.id);
+    // a própria pessoa atualiza só o andamento
+    const upd = await as("mariana").patch(`/hr/development-actions/${action.id}`, {
+      progressPct: 50,
+      status: "in_progress",
+    });
+    expect(upd.json().actions[0]).toMatchObject({ progressPct: 50, task: { status: "in_progress" } });
+    expect(
+      (await as("mariana").patch(`/hr/development-actions/${action.id}`, { action: "Outra" })).statusCode,
+    ).toBe(403);
+    const done = await as("camila").patch(`/hr/development-actions/${action.id}`, { status: "done" });
+    expect(done.json()).toMatchObject({ progressPct: 100, actions: [{ task: { status: "done" } }] });
+    // fora do escopo: 404
+    const outsider = (await as("fernanda").get("/hr/employees?q=Mariana%20Costa")).json().items[0];
+    expect(
+      (await as("camila").post("/hr/development-plans", { employeeId: outsider.id, title: "X" })).statusCode,
+    ).toBe(404);
+  });
+
+  it("Etapa 2: feedback nasce rascunho, só o autor vê e só chega à pessoa ao compartilhar", async () => {
+    const mar = (await as("mariana").get("/hr/employees")).json().items[0];
+    const before = (await as("mariana").get("/hr/feedbacks")).json().length;
+    expect(before).toBe(feedbacks.filter((f) => f.employee_id === "COL039").length);
+    const fb = (
+      await as("camila").post("/hr/feedbacks", {
+        employeeId: mar.id,
+        type: "recognition",
+        content: "Ótima renovação.",
+      })
+    ).json();
+    expect(fb).toMatchObject({ status: "draft", authorRole: "manager", mine: true });
+    expect((await as("mariana").get("/hr/feedbacks")).json()).toHaveLength(before);
+    expect(
+      (await as("fernanda").get(`/hr/feedbacks?employeeId=${mar.id}`))
+        .json()
+        .some((f: { id: string }) => f.id === fb.id),
+    ).toBe(false);
+    expect((await as("mariana").post(`/hr/feedbacks/${fb.id}/share`)).statusCode).toBe(404);
+    expect(
+      (await as("camila").patch(`/hr/feedbacks/${fb.id}`, { content: "Ótima renovação com o cliente." }))
+        .statusCode,
+    ).toBe(200);
+    const shared = (await as("camila").post(`/hr/feedbacks/${fb.id}/share`)).json();
+    expect(shared.status).toBe("shared");
+    expect((await as("mariana").get("/hr/feedbacks")).json()).toHaveLength(before + 1);
+    // compartilhado não muda nem some
+    expect((await as("camila").patch(`/hr/feedbacks/${fb.id}`, { content: "x" })).statusCode).toBe(400);
+    expect((await as("camila").del(`/hr/feedbacks/${fb.id}`)).statusCode).toBe(400);
+    // colaborador não registra feedback para si
+    expect(
+      (await as("mariana").post("/hr/feedbacks", { employeeId: mar.id, type: "positive", content: "x" }))
+        .statusCode,
+    ).toBe(403);
+  });
+
+  it("Etapa 2: treinamentos, inscrições e competências por cargo", async () => {
+    const trainings = (await as("fernanda").get("/hr/trainings")).json();
+    expect(trainings).toHaveLength(7);
+    expect(trainings.every((t: { enrolled: number }) => t.enrolled === 0)).toBe(true);
+    const mar = (await as("mariana").get("/hr/employees")).json().items[0];
+    const en = (
+      await as("camila").post(`/hr/trainings/${trainings[0].id}/enrollments`, { employeeIds: [mar.id] })
+    ).json();
+    expect(en).toHaveLength(1);
+    const own = await as("mariana").patch(`/hr/enrollments/${en[0].id}`, { status: "completed" });
+    expect(own.json()).toMatchObject({ status: "completed" });
+    expect(
+      (await as("mariana").patch(`/hr/enrollments/${en[0].id}`, { status: "cancelled" })).statusCode,
+    ).toBe(403);
+    expect((await as("mariana").post("/hr/trainings", { title: "X" })).statusCode).toBe(403);
+    // matriz da planilha aplicada ao cargo da colaboradora
+    const dev = (await as("mariana").get(`/hr/employees/${mar.id}/development`)).json();
+    const matrix = (NEXORA_RH.MATRIZ_COMPETENCIAS as DemoRow[]).filter((m) => m.cargo === mar.positionTitle);
+    expect(dev.expectedCompetencies).toHaveLength(matrix.length);
+    expect(
+      (await as("camila").put(`/hr/positions/${mar.positionId}/competencies`, { items: [] })).statusCode,
+    ).toBe(403);
+  });
+
   it("isolamento: outras empresas não veem a Nexora", async () => {
     const s = client(ctx, await login(ctx, "super@scale.com", "super-senha-segura"));
     const other = (
@@ -191,6 +350,10 @@ describe("Base demonstrativa Nexora — RH ponta a ponta", () => {
     expect((await z.get("/hr/dashboard")).json().headcount).toBe(0);
     const zDemo = client(ctx, await login(ctx, "ze@outra.com", "senha-do-ze-segura"), demo.tenantId);
     expect((await zDemo.get("/hr/employees")).statusCode).toBe(403);
+    expect((await z.get("/hr/behavioral/team")).json().profiles).toHaveLength(0);
+    expect((await z.get("/hr/development-plans")).json()).toHaveLength(0);
+    expect((await z.get("/hr/feedbacks")).json()).toHaveLength(0);
+    expect((await z.get("/hr/trainings")).json()).toHaveLength(0);
     void DEMO_SLUG;
   });
 });

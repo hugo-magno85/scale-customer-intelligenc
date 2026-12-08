@@ -12,6 +12,7 @@ import {
   pgTable,
   primaryKey,
   real,
+  smallint,
   text,
   timestamp,
   uuid,
@@ -821,6 +822,136 @@ export const hrEmployeeEvents = pgTable("hr_employee_events", {
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
+export const hrCompetencies = pgTable("hr_competencies", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  name: text("name").notNull(),
+  type: text("type", { enum: ["technical", "behavioral"] }).notNull(),
+  description: text("description"),
+  archivedAt: ts("archived_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const hrPositionCompetencies = pgTable(
+  "hr_position_competencies",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    positionId: uuid("position_id").notNull(),
+    competencyId: uuid("competency_id").notNull(),
+    expectedLevel: smallint("expected_level").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.positionId, t.competencyId] })],
+);
+
+export const hrBehavioralProfiles = pgTable("hr_behavioral_profiles", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  employeeId: uuid("employee_id").notNull(),
+  source: text("source", { enum: ["questionnaire", "imported"] }).notNull(),
+  dPct: smallint("d_pct").notNull(),
+  iPct: smallint("i_pct").notNull(),
+  sPct: smallint("s_pct").notNull(),
+  cPct: smallint("c_pct").notNull(),
+  predominant: text("predominant").notNull(),
+  answers: jsonb("answers"),
+  sharedWithManager: boolean("shared_with_manager").notNull().default(false),
+  assessedAt: date("assessed_at").notNull(),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const hrDevelopmentPlans = pgTable("hr_development_plans", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  employeeId: uuid("employee_id").notNull(),
+  title: text("title").notNull(),
+  status: text("status", { enum: ["active", "completed", "cancelled"] })
+    .notNull()
+    .default("active"),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+export const hrDevelopmentActions = pgTable("hr_development_actions", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  planId: uuid("plan_id").notNull(),
+  competencyId: uuid("competency_id"),
+  objective: text("objective").notNull(),
+  action: text("action").notNull(),
+  responsible: text("responsible"),
+  successIndicator: text("success_indicator"),
+  dueDate: date("due_date"),
+  status: text("status", { enum: ["not_started", "in_progress", "done", "cancelled"] })
+    .notNull()
+    .default("not_started"),
+  progressPct: smallint("progress_pct").notNull().default(0),
+  taskId: uuid("task_id"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+export const hrFeedbacks = pgTable("hr_feedbacks", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  employeeId: uuid("employee_id").notNull(),
+  authorUserId: uuid("author_user_id"),
+  authorRole: text("author_role", { enum: ["manager", "peer", "hr", "other"] }).notNull(),
+  type: text("type", { enum: ["recognition", "constructive", "positive"] }).notNull(),
+  competencyId: uuid("competency_id"),
+  content: text("content").notNull(),
+  agreedAction: text("agreed_action"),
+  status: text("status", { enum: ["draft", "shared"] })
+    .notNull()
+    .default("draft"),
+  givenAt: date("given_at").notNull(),
+  sharedAt: ts("shared_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const hrTrainings = pgTable("hr_trainings", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  title: text("title").notNull(),
+  category: text("category"),
+  competencyId: uuid("competency_id"),
+  format: text("format"),
+  hours: numeric("hours", { precision: 6, scale: 1, mode: "number" }),
+  audience: text("audience"),
+  status: text("status", { enum: ["available", "archived"] })
+    .notNull()
+    .default("available"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const hrTrainingEnrollments = pgTable("hr_training_enrollments", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").notNull(),
+  trainingId: uuid("training_id").notNull(),
+  employeeId: uuid("employee_id").notNull(),
+  status: text("status", { enum: ["enrolled", "in_progress", "completed", "cancelled"] })
+    .notNull()
+    .default("enrolled"),
+  completedAt: date("completed_at"),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
 export const allTables = {
   tenants,
   users,
@@ -867,4 +998,12 @@ export const allTables = {
   hrPositions,
   hrEmployees,
   hrEmployeeEvents,
+  hrCompetencies,
+  hrPositionCompetencies,
+  hrBehavioralProfiles,
+  hrDevelopmentPlans,
+  hrDevelopmentActions,
+  hrFeedbacks,
+  hrTrainings,
+  hrTrainingEnrollments,
 };

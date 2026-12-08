@@ -31,19 +31,19 @@ import { requirePermission, tenantTx } from "../plugins/context.js";
  */
 
 type Scope = "all" | "team" | "self";
-const MAX_DEPTH = 25;
+export const MAX_DEPTH = 25;
 
 const Id = z.object({ id: z.uuid() });
 const ListArchived = z.object({ includeArchived: z.coerce.boolean().default(false) });
 
-const isAll = (req: FastifyRequest) => req.tenant!.permissions.has("hr.employees.read");
-const uid = (req: FastifyRequest) => req.auth!.userId;
+export const isAll = (req: FastifyRequest) => req.tenant!.permissions.has("hr.employees.read");
+export const uid = (req: FastifyRequest) => req.auth!.userId;
 
 /**
  * CTE `vis(id)`: colaboradores que quem consulta pode ver. Para "all", todos; senão a própria
  * ficha (pelo usuário vinculado) e a cadeia de subordinados.
  */
-function visCte(req: FastifyRequest): SQL {
+export function visCte(req: FastifyRequest): SQL {
   if (isAll(req)) return sql`vis AS (SELECT id FROM hr_employees)`;
   return sql`me AS (SELECT id FROM hr_employees WHERE user_id = ${uid(req)}),
     team AS (
@@ -94,7 +94,7 @@ type EmployeeRow = {
   updated_at: string | Date;
 };
 
-const iso = (v: string | Date) => new Date(v).toISOString();
+export const iso = (v: string | Date) => new Date(v).toISOString();
 
 function toEmployee(r: EmployeeRow): Employee {
   return {
@@ -122,7 +122,7 @@ function toEmployee(r: EmployeeRow): Employee {
   };
 }
 
-async function scopeOf(tx: Tx, req: FastifyRequest): Promise<{ scope: Scope; selfId: string | null }> {
+export async function scopeOf(tx: Tx, req: FastifyRequest): Promise<{ scope: Scope; selfId: string | null }> {
   const r = await tx.execute<{ id: string }>(sql`SELECT id FROM hr_employees WHERE user_id = ${uid(req)}`);
   const selfId = r.rows[0]?.id ?? null;
   if (isAll(req)) return { scope: "all", selfId };
@@ -134,7 +134,7 @@ async function scopeOf(tx: Tx, req: FastifyRequest): Promise<{ scope: Scope; sel
 }
 
 /** Lê um colaborador respeitando o escopo; 404 se não existe OU se não é visível (não revela existência). */
-async function getVisible(tx: Tx, req: FastifyRequest, id: string): Promise<Employee> {
+export async function getVisible(tx: Tx, req: FastifyRequest, id: string): Promise<Employee> {
   const r = await tx.execute<EmployeeRow>(
     sql`WITH RECURSIVE ${visCte(req)} ${employeeSelect(req)} WHERE e.id = ${id}`,
   );
@@ -190,7 +190,7 @@ async function ensureUserLinkable(tx: Tx, userId: string, employeeId: string | n
   if (e.rows[0]) throw conflict("Este usuário já tem uma ficha de colaborador");
 }
 
-function mapWriteError(err: unknown): never {
+export function mapWriteError(err: unknown): never {
   const code = pgCode(err);
   if (code === "23505") throw conflict("Já existe um registro com estes dados (e-mail ou usuário repetido)");
   if (code === "23503") throw badRequest("Referência inválida para esta empresa");

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { HR_NAV } from "@/lib/hr-navigation";
+import { HR_DELIVERED_STAGE, HR_NAV } from "@/lib/hr-navigation";
 
 /** Submenu do módulo RH | Gestão de Pessoas (os 15 itens; os de etapas futuras ficam marcados). */
 export default function HrLayout({ children }: { children: React.ReactNode }) {
@@ -17,7 +17,7 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
         <ul className="flex min-w-max gap-1 px-1">
           {HR_NAV.map((n) => {
             const on = active(n.href);
-            const soon = n.stage > 1;
+            const soon = n.stage > HR_DELIVERED_STAGE;
             return (
               <li key={n.href}>
                 <Link

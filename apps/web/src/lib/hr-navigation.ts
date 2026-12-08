@@ -42,6 +42,9 @@ const item = (
   description,
 });
 
+/** Última etapa do plano do RH já entregue; itens de etapas posteriores aparecem marcados. */
+export const HR_DELIVERED_STAGE = 2;
+
 /** Os 15 itens do módulo RH | Gestão de Pessoas, na ordem do menu. */
 export const HR_NAV: HrNavItem[] = [
   item("", "Dashboard RH", Gauge, 1, "Quadro, movimentações e qualidade do cadastro."),
@@ -51,7 +54,7 @@ export const HR_NAV: HrNavItem[] = [
     "Cargos e Competências",
     Briefcase,
     1,
-    "Departamentos e cargos. Competências chegam na Etapa 2.",
+    "Departamentos, cargos e competências esperadas por cargo.",
   ),
   item(
     "perfil-comportamental",
@@ -80,7 +83,7 @@ export const HR_NAV: HrNavItem[] = [
     "Feedbacks",
     MessageSquareHeart,
     2,
-    "Feedbacks registrados; a IA só sugere, quem envia é uma pessoa.",
+    "Feedbacks nascem como rascunho e só chegam à pessoa depois de revisados e compartilhados.",
   ),
   item(
     "clima",
@@ -89,7 +92,13 @@ export const HR_NAV: HrNavItem[] = [
     4,
     "Clima, pulse e eNPS anônimos, sem resultados de grupos pequenos.",
   ),
-  item("treinamentos", "Treinamentos", GraduationCap, 2, "Trilhas, participações e certificados."),
+  item(
+    "treinamentos",
+    "Treinamentos",
+    GraduationCap,
+    2,
+    "Catálogo ligado às competências e inscrições da equipe.",
+  ),
   item("metas", "Gestão de Metas", Target, 3, "Metas individuais e de equipe com acompanhamento."),
   item(
     "produtividade",

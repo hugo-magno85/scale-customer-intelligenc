@@ -16,3 +16,4 @@ export * from "./deals.js";
 export * from "./service-keys.js";
 export * from "./inactivity.js";
 export * from "./hr.js";
+export * from "./hr-development.js";

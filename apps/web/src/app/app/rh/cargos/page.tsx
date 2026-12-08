@@ -5,6 +5,7 @@ import { Archive, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Panel } from "@/components/bi";
 import { orNull, Select } from "@/components/hr";
+import { CompetencyCatalog, PositionCompetencies } from "@/components/hr-competencies";
 import { Button, Empty, ErrorText, Input, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -96,7 +97,7 @@ export default function CargosPage() {
     <>
       <PageHeader
         title="Cargos e Competências"
-        subtitle="Estrutura da empresa: departamentos e cargos. As competências por cargo chegam na Etapa 2."
+        subtitle="Estrutura da empresa: departamentos, cargos e as competências esperadas em cada cargo (nível de 1 a 5)."
       />
       {error && (
         <div className="mb-4">
@@ -202,7 +203,7 @@ export default function CargosPage() {
           <ul className="divide-y divide-line">
             {positions.data?.map((p) => (
               <li key={p.id} className="flex items-start justify-between gap-3 py-2.5">
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="text-sm font-medium">
                     {p.title}
                     {p.level && <span className="font-normal text-ink-soft"> · {p.level}</span>}
@@ -213,6 +214,7 @@ export default function CargosPage() {
                   {p.responsibilities && (
                     <p className="mt-1 line-clamp-2 text-xs text-ink-soft">{p.responsibilities}</p>
                   )}
+                  <PositionCompetencies positionId={p.id} manage={manage} />
                 </div>
                 {manage && (
                   <button
@@ -229,6 +231,7 @@ export default function CargosPage() {
           </ul>
         </Panel>
       </div>
+      <CompetencyCatalog manage={manage} />
     </>
   );
 }

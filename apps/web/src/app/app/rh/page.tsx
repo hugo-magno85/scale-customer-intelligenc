@@ -161,7 +161,7 @@ export default function HrDashboardPage() {
                   {
                     n: data.withoutPosition,
                     t: "sem cargo",
-                    d: "O cargo será a base das competências da Etapa 2.",
+                    d: "O cargo define as competências esperadas da pessoa.",
                   },
                 ].map((x) => (
                   <li key={x.t} className="rounded-xl border border-line/70 bg-white/70 p-3.5">

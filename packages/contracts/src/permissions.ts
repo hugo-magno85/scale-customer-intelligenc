@@ -29,6 +29,7 @@ export const PERMISSIONS = [
   "hr.access",
   "hr.employees.read",
   "hr.employees.manage",
+  "hr.behavioral.read",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

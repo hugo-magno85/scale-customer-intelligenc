@@ -19,6 +19,7 @@ export const SERVICE_KEY_FORBIDDEN_PERMISSIONS = [
   "hr.access",
   "hr.employees.read",
   "hr.employees.manage",
+  "hr.behavioral.read",
 ] as const satisfies readonly Permission[];
 
 export const SERVICE_KEY_PERMISSIONS = PERMISSIONS.filter(
