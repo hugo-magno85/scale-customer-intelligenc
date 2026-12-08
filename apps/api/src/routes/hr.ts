@@ -162,7 +162,9 @@ async function ensureActive(tx: Tx, table: "hr_departments" | "hr_positions", id
 
 /** O novo gestor não pode ser o próprio colaborador nem alguém abaixo dele (evita ciclo). */
 async function ensureManager(tx: Tx, employeeId: string | null, managerId: string) {
-  const r = await tx.execute<{ status: string }>(sql`SELECT status FROM hr_employees WHERE id = ${managerId}`);
+  const r = await tx.execute<{ status: string }>(
+    sql`SELECT status FROM hr_employees WHERE id = ${managerId}`,
+  );
   if (!r.rows[0]) throw badRequest("Gestor inválido para esta empresa");
   if (r.rows[0].status === "terminated") throw badRequest("O gestor está desligado");
   if (!employeeId) return;
@@ -228,7 +230,10 @@ export async function hrRoutes(app: FastifyInstance) {
   // Departamentos ------------------------------------------------------------
   r.get(
     "/hr/departments",
-    { schema: { tags: ["hr"], querystring: ListArchived, response: { 200: z.array(Department) } }, preHandler: read },
+    {
+      schema: { tags: ["hr"], querystring: ListArchived, response: { 200: z.array(Department) } },
+      preHandler: read,
+    },
     async (req) =>
       tenantTx(req, async (tx) => {
         const rows = await tx.execute<{
@@ -272,7 +277,8 @@ export async function hrRoutes(app: FastifyInstance) {
         const n = await tx.execute<{ n: number }>(
           sql`SELECT count(*)::int AS n FROM hr_employees WHERE department_id = ${id} AND status <> 'terminated'`,
         );
-        if ((n.rows[0]?.n ?? 0) > 0) throw badRequest("Há colaboradores ativos neste departamento; mova-os antes");
+        if ((n.rows[0]?.n ?? 0) > 0)
+          throw badRequest("Há colaboradores ativos neste departamento; mova-os antes");
       }
       try {
         const res = id
@@ -280,7 +286,9 @@ export async function hrRoutes(app: FastifyInstance) {
               description = ${body.description ?? null}, parent_id = ${body.parentId ?? null},
               archived_at = CASE WHEN ${body.archived ?? false} THEN coalesce(archived_at, now()) ELSE NULL END
               WHERE id = ${id} RETURNING id`)
-          : await tx.execute<{ id: string }>(sql`INSERT INTO hr_departments (tenant_id, name, description, parent_id)
+          : await tx.execute<{
+              id: string;
+            }>(sql`INSERT INTO hr_departments (tenant_id, name, description, parent_id)
               VALUES (${req.tenant!.tenantId}, ${body.name}, ${body.description ?? null}, ${body.parentId ?? null})
               RETURNING id`);
         const saved = res.rows[0];
@@ -312,7 +320,10 @@ export async function hrRoutes(app: FastifyInstance) {
   // Cargos -------------------------------------------------------------------
   r.get(
     "/hr/positions",
-    { schema: { tags: ["hr"], querystring: ListArchived, response: { 200: z.array(Position) } }, preHandler: read },
+    {
+      schema: { tags: ["hr"], querystring: ListArchived, response: { 200: z.array(Position) } },
+      preHandler: read,
+    },
     async (req) =>
       tenantTx(req, async (tx) => {
         const rows = await tx.execute<{
@@ -395,7 +406,10 @@ export async function hrRoutes(app: FastifyInstance) {
   // Colaboradores ------------------------------------------------------------
   r.get(
     "/hr/employees",
-    { schema: { tags: ["hr"], querystring: EmployeeListQuery, response: { 200: EmployeeList } }, preHandler: read },
+    {
+      schema: { tags: ["hr"], querystring: EmployeeListQuery, response: { 200: EmployeeList } },
+      preHandler: read,
+    },
     async (req) =>
       tenantTx(req, async (tx) => {
         const q = req.query;
@@ -431,7 +445,10 @@ export async function hrRoutes(app: FastifyInstance) {
 
   r.post(
     "/hr/employees",
-    { schema: { tags: ["hr"], body: CreateEmployeeRequest, response: { 201: Employee } }, preHandler: manage },
+    {
+      schema: { tags: ["hr"], body: CreateEmployeeRequest, response: { 201: Employee } },
+      preHandler: manage,
+    },
     async (req, reply) => {
       const b = req.body;
       const created = await tenantTx(req, async (tx) => {
@@ -454,12 +471,19 @@ export async function hrRoutes(app: FastifyInstance) {
         } catch (err) {
           mapWriteError(err);
         }
-        await addEvent(tx, req, id, "created", {
-          department: await nameOf(tx, "hr_departments", b.departmentId ?? null),
-          position: await nameOf(tx, "hr_positions", b.positionId ?? null),
-          manager: await nameOf(tx, "hr_employees", b.managerId ?? null),
-          status,
-        }, b.hiredAt ?? null);
+        await addEvent(
+          tx,
+          req,
+          id,
+          "created",
+          {
+            department: await nameOf(tx, "hr_departments", b.departmentId ?? null),
+            position: await nameOf(tx, "hr_positions", b.positionId ?? null),
+            manager: await nameOf(tx, "hr_employees", b.managerId ?? null),
+            status,
+          },
+          b.hiredAt ?? null,
+        );
         if (b.userId) await addEvent(tx, req, id, "user_linked", { userId: b.userId }, b.hiredAt ?? null);
         await audit(tx, req, {
           action: "hr.employee.created",
@@ -475,7 +499,10 @@ export async function hrRoutes(app: FastifyInstance) {
 
   r.patch(
     "/hr/employees/:id",
-    { schema: { tags: ["hr"], params: Id, body: UpdateEmployeeRequest, response: { 200: Employee } }, preHandler: manage },
+    {
+      schema: { tags: ["hr"], params: Id, body: UpdateEmployeeRequest, response: { 200: Employee } },
+      preHandler: manage,
+    },
     async (req) =>
       tenantTx(req, async (tx) => {
         const id = req.params.id;
@@ -488,7 +515,8 @@ export async function hrRoutes(app: FastifyInstance) {
           status,
           has("terminatedAt") ? b.terminatedAt : status === "terminated" ? before.terminatedAt : null,
         );
-        if (has("userId") && b.userId && b.userId !== before.userId) await ensureUserLinkable(tx, b.userId, id);
+        if (has("userId") && b.userId && b.userId !== before.userId)
+          await ensureUserLinkable(tx, b.userId, id);
         if (has("departmentId") && b.departmentId && b.departmentId !== before.departmentId)
           await ensureActive(tx, "hr_departments", b.departmentId, "Departamento");
         if (has("positionId") && b.positionId && b.positionId !== before.positionId)
@@ -500,7 +528,9 @@ export async function hrRoutes(app: FastifyInstance) {
             sql`SELECT count(*)::int AS n FROM hr_employees WHERE manager_id = ${id} AND status <> 'terminated'`,
           );
           if ((subs.rows[0]?.n ?? 0) > 0)
-            throw badRequest("Este colaborador ainda é gestor de pessoas ativas; defina outro gestor para elas antes");
+            throw badRequest(
+              "Este colaborador ainda é gestor de pessoas ativas; defina outro gestor para elas antes",
+            );
         }
 
         const next = {
@@ -652,24 +682,21 @@ export async function hrRoutes(app: FastifyInstance) {
       }),
   );
 
-  r.get(
-    "/hr/me",
-    { schema: { tags: ["hr"], response: { 200: HrMe } }, preHandler: read },
-    async (req) =>
-      tenantTx(req, async (tx) => {
-        const { scope, selfId } = await scopeOf(tx, req);
-        const employee = selfId ? await getVisible(tx, req, selfId) : null;
-        let teamSize = 0;
-        if (selfId) {
-          const t = await tx.execute<{ n: number }>(sql`WITH RECURSIVE team AS (
+  r.get("/hr/me", { schema: { tags: ["hr"], response: { 200: HrMe } }, preHandler: read }, async (req) =>
+    tenantTx(req, async (tx) => {
+      const { scope, selfId } = await scopeOf(tx, req);
+      const employee = selfId ? await getVisible(tx, req, selfId) : null;
+      let teamSize = 0;
+      if (selfId) {
+        const t = await tx.execute<{ n: number }>(sql`WITH RECURSIVE team AS (
               SELECT id, status, 1 AS depth FROM hr_employees WHERE manager_id = ${selfId}
               UNION ALL
               SELECT e.id, e.status, t.depth + 1 FROM hr_employees e JOIN team t ON e.manager_id = t.id WHERE t.depth < ${MAX_DEPTH}
             ) SELECT count(DISTINCT id)::int AS n FROM team WHERE status <> 'terminated'`);
-          teamSize = t.rows[0]?.n ?? 0;
-        }
-        return { employee, teamSize, scope };
-      }),
+        teamSize = t.rows[0]?.n ?? 0;
+      }
+      return { employee, teamSize, scope };
+    }),
   );
 
   // Dashboard RH (somente dados registrados, no escopo de quem consulta) -------
@@ -708,7 +735,10 @@ export async function hrRoutes(app: FastifyInstance) {
         const dept = await tx.execute<{ id: string | null; name: string | null; count: number }>(sql`${base}
           SELECT d.id, d.name, count(*)::int AS count FROM emp LEFT JOIN hr_departments d ON d.id = emp.department_id
           WHERE emp.status <> 'terminated' GROUP BY d.id, d.name ORDER BY count DESC, d.name`);
-        const types = await tx.execute<{ type: HrDashboard["byEmploymentType"][number]["type"]; count: number }>(
+        const types = await tx.execute<{
+          type: HrDashboard["byEmploymentType"][number]["type"];
+          count: number;
+        }>(
           sql`${base} SELECT employment_type AS type, count(*)::int AS count FROM emp
             WHERE status <> 'terminated' GROUP BY employment_type ORDER BY count DESC`,
         );
@@ -741,11 +771,14 @@ export async function hrRoutes(app: FastifyInstance) {
           withoutManager: x.no_manager,
           withoutUser: x.no_user,
           withoutPosition: x.no_position,
-          byDepartment: dept.rows.map((d) => ({ id: d.id, name: d.name ?? "Sem departamento", count: d.count })),
+          byDepartment: dept.rows.map((d) => ({
+            id: d.id,
+            name: d.name ?? "Sem departamento",
+            count: d.count,
+          })),
           byEmploymentType: types.rows,
           tenureBuckets: buckets.rows.map((b) => ({ label: b.label, count: b.count })),
         };
       }),
   );
-
 }

@@ -153,7 +153,9 @@ export async function importNexoraDemo(
         sql`SELECT id FROM app.auth_find_user_by_email(${opts.extraAdminEmail})`,
       );
       if (!u.rows[0]) throw new Error(`usuário ${opts.extraAdminEmail} não existe na plataforma`);
-      await tx.insert(tenantMemberships).values({ tenantId, userId: u.rows[0].id, roleId: roleIds.tenant_admin });
+      await tx
+        .insert(tenantMemberships)
+        .values({ tenantId, userId: u.rows[0].id, roleId: roleIds.tenant_admin });
     }
 
     // Colaboradores (primeiro sem gestor, depois a hierarquia pelo nome do gestor direto)
@@ -186,7 +188,9 @@ export async function importNexoraDemo(
       if (!m) continue;
       const managerId = byName.get(m);
       if (!managerId) throw new Error(`gestor "${m}" de ${e.nome} não está na base`);
-      await tx.execute(sql`UPDATE hr_employees SET manager_id = ${managerId} WHERE id = ${empId.get(String(e.employee_id))!}`);
+      await tx.execute(
+        sql`UPDATE hr_employees SET manager_id = ${managerId} WHERE id = ${empId.get(String(e.employee_id))!}`,
+      );
     }
 
     // Tarefas no módulo de tarefas existente (action_tasks), atribuídas ao usuário do colaborador
@@ -216,7 +220,14 @@ export async function importNexoraDemo(
       VALUES (${tenantId}, 'demo.imported', 'tenant', ${tenantId},
         ${JSON.stringify({ base: "nexora-rh", employees: people.length, tasks })}::jsonb)`);
 
-    const imported = new Set(["leiaMe", "EMPRESA", "DEPARTAMENTOS", "CARGOS", "COLABORADORES", "TAREFAS_CRM"]);
+    const imported = new Set([
+      "leiaMe",
+      "EMPRESA",
+      "DEPARTAMENTOS",
+      "CARGOS",
+      "COLABORADORES",
+      "TAREFAS_CRM",
+    ]);
     return {
       tenantId,
       departments: deptId.size,

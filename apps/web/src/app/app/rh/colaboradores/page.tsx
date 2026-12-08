@@ -1,6 +1,11 @@
 "use client";
 
-import { EMPLOYEE_STATUS_LABELS, EMPLOYEE_STATUSES, type Department, type EmployeeList } from "@sci/contracts";
+import {
+  EMPLOYEE_STATUS_LABELS,
+  EMPLOYEE_STATUSES,
+  type Department,
+  type EmployeeList,
+} from "@sci/contracts";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Link2Off, Plus, Search } from "lucide-react";
@@ -47,8 +52,8 @@ export default function ColaboradoresPage() {
       {creating && (
         <Card className="mb-6">
           <p className="mb-4 text-sm text-ink-soft">
-            Vincule ao usuário que já existe no sistema para trazer as tarefas e atividades dele. Quem ainda não tem
-            usuário pode ser cadastrado sem vínculo.
+            Vincule ao usuário que já existe no sistema para trazer as tarefas e atividades dele. Quem ainda
+            não tem usuário pode ser cadastrado sem vínculo.
           </p>
           <EmployeeForm
             onSaved={(e) => router.push(`/app/rh/colaboradores/${e.id}`)}
@@ -96,7 +101,9 @@ export default function ColaboradoresPage() {
       </div>
       {error && <ErrorText>{error}</ErrorText>}
       {data && data.items.length === 0 && (
-        <Empty title={q || dept || status ? "Nenhum colaborador com esses filtros" : "Nenhum colaborador ainda"}>
+        <Empty
+          title={q || dept || status ? "Nenhum colaborador com esses filtros" : "Nenhum colaborador ainda"}
+        >
           {manage
             ? "Cadastre os colaboradores e vincule cada um ao usuário que já existe no sistema."
             : "Você vê a sua ficha e a da sua equipe quando o RH as cadastrar."}

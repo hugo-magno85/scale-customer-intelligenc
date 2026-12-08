@@ -21,22 +21,22 @@ cd /opt/academia-scale/scale-customer-intelligence/staging
 - Os e-mails usam o domínio reservado `nexora-demo.example`, que nunca recebe mensagens. Os demais 97
   colaboradores têm usuário vinculado, mas senha aleatória desconhecida, ou seja, sem login.
 
-| Pessoa | Papel | Para mostrar |
-|---|---|---|
-| Fernanda Lima (Gerente de RH) | administradora | visão da empresa toda, cadastro, movimentações, estrutura |
-| Camila Rocha (Head de Customer Success) | gestora | vê só a si e a sua equipe (17 pessoas) |
-| Mariana Barbosa (CSM, equipe da Camila) | colaboradora | vê só a própria ficha, sem edição |
+| Pessoa                                  | Papel          | Para mostrar                                              |
+| --------------------------------------- | -------------- | --------------------------------------------------------- |
+| Fernanda Lima (Gerente de RH)           | administradora | visão da empresa toda, cadastro, movimentações, estrutura |
+| Camila Rocha (Head de Customer Success) | gestora        | vê só a si e a sua equipe (17 pessoas)                    |
+| Mariana Barbosa (CSM, equipe da Camila) | colaboradora   | vê só a própria ficha, sem edição                         |
 
 ## O que é importado hoje
 
-| Aba | Destino | Situação |
-|---|---|---|
-| EMPRESA, DEPARTAMENTOS, CARGOS | empresa, `hr_departments`, `hr_positions` | importada |
-| COLABORADORES | `hr_employees` + usuário + hierarquia (gestor direto) | importada |
-| TAREFAS_CRM | módulo Tarefas existente (`action_tasks`), sem duplicar | importada |
-| MATRIZ_COMPETENCIAS, DISC, PDI, FEEDBACKS, TREINAMENTOS, ONBOARDING | Etapa 2 | na base, aguardando a etapa |
-| AVALIACOES, 9BOX, METAS | Etapa 3 | na base, aguardando a etapa |
-| PESQUISAS_CLIMA, RESULTADOS_CLIMA, ENPS | Etapa 4 | na base, aguardando a etapa |
+| Aba                                                                 | Destino                                                 | Situação                    |
+| ------------------------------------------------------------------- | ------------------------------------------------------- | --------------------------- |
+| EMPRESA, DEPARTAMENTOS, CARGOS                                      | empresa, `hr_departments`, `hr_positions`               | importada                   |
+| COLABORADORES                                                       | `hr_employees` + usuário + hierarquia (gestor direto)   | importada                   |
+| TAREFAS_CRM                                                         | módulo Tarefas existente (`action_tasks`), sem duplicar | importada                   |
+| MATRIZ_COMPETENCIAS, DISC, PDI, FEEDBACKS, TREINAMENTOS, ONBOARDING | Etapa 2                                                 | na base, aguardando a etapa |
+| AVALIACOES, 9BOX, METAS                                             | Etapa 3                                                 | na base, aguardando a etapa |
+| PESQUISAS_CLIMA, RESULTADOS_CLIMA, ENPS                             | Etapa 4                                                 | na base, aguardando a etapa |
 
 Ajustes feitos na conversão:
 

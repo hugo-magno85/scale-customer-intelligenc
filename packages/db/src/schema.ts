@@ -798,7 +798,9 @@ export const hrEmployees = pgTable("hr_employees", {
   positionId: uuid("position_id"),
   managerId: uuid("manager_id"),
   hiredAt: date("hired_at"),
-  status: text("status", { enum: ["active", "on_leave", "terminated"] }).notNull().default("active"),
+  status: text("status", { enum: ["active", "on_leave", "terminated"] })
+    .notNull()
+    .default("active"),
   employmentType: text("employment_type", { enum: ["clt", "pj", "intern", "temporary", "other"] }),
   workMode: text("work_mode", { enum: ["onsite", "hybrid", "remote"] }),
   terminatedAt: date("terminated_at"),

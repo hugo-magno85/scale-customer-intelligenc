@@ -31,7 +31,10 @@ export function Kpi({
   return (
     <div
       className="flex flex-col gap-2 rounded-[20px] p-4"
-      style={{ background: t.bg, boxShadow: `inset 0 0 0 1px ${t.ring}, 0 8px 24px -14px rgba(16,24,64,.16)` }}
+      style={{
+        background: t.bg,
+        boxShadow: `inset 0 0 0 1px ${t.ring}, 0 8px 24px -14px rgba(16,24,64,.16)`,
+      }}
     >
       <div className="flex items-center gap-2">
         <span className="text-xs font-bold" style={{ color: t.ink }}>

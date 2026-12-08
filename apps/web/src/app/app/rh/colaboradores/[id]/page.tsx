@@ -22,7 +22,12 @@ import { Button, Card, Empty, ErrorText, PageHeader } from "@/components/ui";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/use-api";
 
-const TASK_STATUS = { pending: "Pendente", in_progress: "Em andamento", done: "Concluída", cancelled: "Cancelada" };
+const TASK_STATUS = {
+  pending: "Pendente",
+  in_progress: "Em andamento",
+  done: "Concluída",
+  cancelled: "Cancelada",
+};
 const PRIORITY = { high: "Alta", medium: "Média", low: "Baixa" };
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -58,7 +63,10 @@ export default function EmployeePage() {
 
   return (
     <>
-      <Link href="/app/rh/colaboradores" className="mb-3 inline-flex items-center gap-1 text-sm text-ink-soft hover:text-ink">
+      <Link
+        href="/app/rh/colaboradores"
+        className="mb-3 inline-flex items-center gap-1 text-sm text-ink-soft hover:text-ink"
+      >
         <ArrowLeft size={14} /> Colaboradores
       </Link>
       <PageHeader
@@ -98,7 +106,11 @@ export default function EmployeePage() {
             <Field label="E-mail">{emp.email}</Field>
             <Field label="Telefone">{emp.phone}</Field>
             <Field label="Usuário vinculado">
-              {emp.userId ? (emp.userName ?? "Vinculado") : <span className="text-ink-soft">Sem vínculo</span>}
+              {emp.userId ? (
+                (emp.userName ?? "Vinculado")
+              ) : (
+                <span className="text-ink-soft">Sem vínculo</span>
+              )}
             </Field>
             <Field label="Departamento">{emp.departmentName}</Field>
             <Field label="Cargo">{emp.positionTitle}</Field>
@@ -111,7 +123,9 @@ export default function EmployeePage() {
             </Field>
             <Field label="Admissão">{fmtDay(emp.hiredAt)}</Field>
             <Field label="Tempo de casa">{tenure(emp.hiredAt, emp.terminatedAt)}</Field>
-            <Field label="Contratação">{emp.employmentType ? EMPLOYMENT_TYPE_LABELS[emp.employmentType] : null}</Field>
+            <Field label="Contratação">
+              {emp.employmentType ? EMPLOYMENT_TYPE_LABELS[emp.employmentType] : null}
+            </Field>
             <Field label="Modelo de trabalho">{emp.workMode ? WORK_MODE_LABELS[emp.workMode] : null}</Field>
             {emp.terminatedAt && <Field label="Desligamento">{fmtDay(emp.terminatedAt)}</Field>}
             <Field label="Equipe direta">
@@ -136,7 +150,9 @@ export default function EmployeePage() {
           title="Tarefas no SCI"
           subtitle="As mesmas tarefas do módulo Tarefas, atribuídas ao usuário vinculado (não são copiadas)"
         >
-          {!emp.userId && <Empty title="Sem usuário vinculado">Vincule a ficha ao usuário para ver as tarefas.</Empty>}
+          {!emp.userId && (
+            <Empty title="Sem usuário vinculado">Vincule a ficha ao usuário para ver as tarefas.</Empty>
+          )}
           {emp.userId && tasks === null && (
             <Empty title="Sem permissão para ver tarefas">Seu papel não inclui a leitura de tarefas.</Empty>
           )}
@@ -150,10 +166,16 @@ export default function EmployeePage() {
                   tone={tasks.overdue ? "bad" : "ok"}
                   tip="Em aberto com prazo vencido."
                 />
-                <Kpi label="Concluídas (30d)" value={tasks.doneLast30d} tone="ok" tip="Concluídas nos últimos 30 dias." />
+                <Kpi
+                  label="Concluídas (30d)"
+                  value={tasks.doneLast30d}
+                  tone="ok"
+                  tip="Concluídas nos últimos 30 dias."
+                />
               </div>
               <p className="mb-3 text-xs text-ink-soft">
-                Volume de tarefas não mede produtividade sozinho: depende da complexidade, da carteira e do contexto.
+                Volume de tarefas não mede produtividade sozinho: depende da complexidade, da carteira e do
+                contexto.
               </p>
               {tasks.items.length === 0 ? (
                 <Empty title="Nenhuma tarefa atribuída" />
@@ -162,11 +184,15 @@ export default function EmployeePage() {
                   {tasks.items.map((t) => (
                     <li key={t.id} className="flex items-start justify-between gap-3 py-2">
                       <div className="min-w-0">
-                        <div className={`truncate ${t.status === "done" || t.status === "cancelled" ? "text-ink-soft line-through" : ""}`}>
+                        <div
+                          className={`truncate ${t.status === "done" || t.status === "cancelled" ? "text-ink-soft line-through" : ""}`}
+                        >
                           {t.title}
                         </div>
                         <div className="text-xs text-ink-soft">
-                          {[t.customerName, `Prioridade ${PRIORITY[t.priority].toLowerCase()}`].filter(Boolean).join(" · ")}
+                          {[t.customerName, `Prioridade ${PRIORITY[t.priority].toLowerCase()}`]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </div>
                       </div>
                       <div className="shrink-0 text-right text-xs text-ink-soft">
@@ -186,12 +212,17 @@ export default function EmployeePage() {
 
         <Panel title="Histórico de movimentações">
           {timeline.error && <ErrorText>{timeline.error}</ErrorText>}
-          {timeline.data && timeline.data.events.length === 0 && <Empty title="Sem movimentações registradas" />}
+          {timeline.data && timeline.data.events.length === 0 && (
+            <Empty title="Sem movimentações registradas" />
+          )}
           {timeline.data && timeline.data.events.length > 0 && (
             <ol className="relative space-y-4 border-l border-line pl-4">
               {timeline.data.events.map((e) => (
                 <li key={e.id} className="relative">
-                  <span className="logo-gradient-v absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full" aria-hidden />
+                  <span
+                    className="logo-gradient-v absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full"
+                    aria-hidden
+                  />
                   <div className="text-sm font-medium">{EMPLOYEE_EVENT_LABELS[e.type]}</div>
                   {eventText(e) && <div className="text-sm text-ink-soft">{eventText(e)}</div>}
                   <div className="text-xs text-ink-soft">

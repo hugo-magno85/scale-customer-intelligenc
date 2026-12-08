@@ -82,8 +82,14 @@ describe("RH — estrutura e colaboradores", () => {
     deptCs = (await a.post("/hr/departments", { name: "Customer Success", parentId: deptVendas })).json().id;
     expect((await a.post("/hr/departments", { name: "vendas" })).statusCode).toBe(409);
     // ciclo: Vendas abaixo de CS (que está abaixo de Vendas)
-    expect((await a.put(`/hr/departments/${deptVendas}`, { name: "Vendas", parentId: deptCs })).statusCode).toBe(400);
-    const p = await a.post("/hr/positions", { title: "Analista de CS", level: "Pleno", departmentId: deptCs });
+    expect(
+      (await a.put(`/hr/departments/${deptVendas}`, { name: "Vendas", parentId: deptCs })).statusCode,
+    ).toBe(400);
+    const p = await a.post("/hr/positions", {
+      title: "Analista de CS",
+      level: "Pleno",
+      departmentId: deptCs,
+    });
     expect(p.statusCode).toBe(201);
     posAnalista = p.json().id;
     const list = (await a.get("/hr/positions")).json();
@@ -126,9 +132,17 @@ describe("RH — estrutura e colaboradores", () => {
     });
     expect(cau.statusCode).toBe(201);
     emp.cau = cau.json().id;
-    expect(cau.json()).toMatchObject({ managerName: "Leo Líder", positionTitle: "Analista de CS", relation: "hr" });
-    emp.rui = (await a.post("/hr/employees", { userId: user.rui, fullName: "Rui Outro", hiredAt: daysAgo(100) })).json().id;
-    emp.semUser = (await a.post("/hr/employees", { fullName: "Sem Usuário", departmentId: deptVendas })).json().id;
+    expect(cau.json()).toMatchObject({
+      managerName: "Leo Líder",
+      positionTitle: "Analista de CS",
+      relation: "hr",
+    });
+    emp.rui = (
+      await a.post("/hr/employees", { userId: user.rui, fullName: "Rui Outro", hiredAt: daysAgo(100) })
+    ).json().id;
+    emp.semUser = (
+      await a.post("/hr/employees", { fullName: "Sem Usuário", departmentId: deptVendas })
+    ).json().id;
 
     // mesmo usuário em duas fichas → conflito
     expect((await a.post("/hr/employees", { userId: user.cau, fullName: "Duplicado" })).statusCode).toBe(409);
@@ -144,7 +158,10 @@ describe("RH — estrutura e colaboradores", () => {
     const cyc = await a.patch(`/hr/employees/${emp.gil}`, { managerId: emp.cau });
     expect(cyc.statusCode).toBe(400);
     expect((await a.patch(`/hr/employees/${emp.cau}`, { managerId: emp.cau })).statusCode).toBe(400);
-    const term = await a.patch(`/hr/employees/${emp.leo}`, { status: "terminated", terminatedAt: daysAgo(1) });
+    const term = await a.patch(`/hr/employees/${emp.leo}`, {
+      status: "terminated",
+      terminatedAt: daysAgo(1),
+    });
     expect(term.statusCode).toBe(400);
     // desligado exige data
     expect((await a.patch(`/hr/employees/${emp.rui}`, { status: "terminated" })).statusCode).toBe(400);
@@ -160,14 +177,17 @@ describe("RH — estrutura e colaboradores", () => {
     const types = tl.events.map((e: { type: string }) => e.type);
     expect(types).toEqual(expect.arrayContaining(["created", "user_linked", "department_changed"]));
     const moved = tl.events.find(
-      (e: { type: string; details: { to: string } }) => e.type === "department_changed" && e.details.to === "Vendas",
+      (e: { type: string; details: { to: string } }) =>
+        e.type === "department_changed" && e.details.to === "Vendas",
     );
     expect(moved.details).toMatchObject({ from: "Customer Success", to: "Vendas" });
     const audit = await seed(
       "SELECT action FROM audit_logs WHERE tenant_id = $1 AND entity_id = $2 ORDER BY created_at",
       [tenant, emp.cau],
     );
-    expect(audit.map((x) => x.action)).toEqual(expect.arrayContaining(["hr.employee.created", "hr.employee.updated"]));
+    expect(audit.map((x) => x.action)).toEqual(
+      expect.arrayContaining(["hr.employee.created", "hr.employee.updated"]),
+    );
   });
 
   it("mostra as tarefas existentes do usuário vinculado, sem duplicá-las", async () => {

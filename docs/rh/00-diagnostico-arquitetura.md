@@ -7,17 +7,17 @@ exigiria recriar essa infraestrutura, o que o próprio pedido proíbe.
 
 ## 1. Diagnóstico da arquitetura atual
 
-| Camada | O que existe | Onde |
-|---|---|---|
-| Monorepo | pnpm + Turborepo, TypeScript estrito | raiz |
-| API | Fastify 5 + `fastify-type-provider-zod`, OpenAPI em `/docs`, rotas em `/v1` | `apps/api` |
-| Web | Next.js (App Router), sessão por cookie, `useApi` / `api()` | `apps/web` |
-| Worker | BullMQ (filas de playbooks, análises, CRM) | `apps/worker` |
-| Banco | PostgreSQL 16, Drizzle + migrations SQL versionadas com checksum | `packages/db` |
-| Contratos | Zod compartilhado entre API, web, worker e MCP | `packages/contracts` |
-| IA | provedores atrás de interfaces (`ReasoningProvider`, `DecisionProvider`) | `packages/intelligence` |
-| CRM | `@sci/crm-hub`: Bitrix24 (webhook) e Pipedrive (token) | `packages/crm-hub` |
-| MCP | servidor MCP com OAuth (conector do Claude) | `mcp-server` |
+| Camada    | O que existe                                                                | Onde                    |
+| --------- | --------------------------------------------------------------------------- | ----------------------- |
+| Monorepo  | pnpm + Turborepo, TypeScript estrito                                        | raiz                    |
+| API       | Fastify 5 + `fastify-type-provider-zod`, OpenAPI em `/docs`, rotas em `/v1` | `apps/api`              |
+| Web       | Next.js (App Router), sessão por cookie, `useApi` / `api()`                 | `apps/web`              |
+| Worker    | BullMQ (filas de playbooks, análises, CRM)                                  | `apps/worker`           |
+| Banco     | PostgreSQL 16, Drizzle + migrations SQL versionadas com checksum            | `packages/db`           |
+| Contratos | Zod compartilhado entre API, web, worker e MCP                              | `packages/contracts`    |
+| IA        | provedores atrás de interfaces (`ReasoningProvider`, `DecisionProvider`)    | `packages/intelligence` |
+| CRM       | `@sci/crm-hub`: Bitrix24 (webhook) e Pipedrive (token)                      | `packages/crm-hub`      |
+| MCP       | servidor MCP com OAuth (conector do Claude)                                 | `mcp-server`            |
 
 Segurança já em vigor e reaproveitada pelo RH:
 
@@ -54,13 +54,13 @@ Nenhuma das duas inventa nota, avaliação ou registro.
 
 ## 4. Módulos de CRM e tarefas reutilizáveis
 
-| Recurso | Tabela / módulo | Uso no RH |
-|---|---|---|
-| Tarefas | `action_tasks` (`owner_user_id`, status, prioridade, prazo, conclusão) | A ficha mostra as tarefas do usuário vinculado. As ações do PDI (Etapa 2) **viram `action_tasks`**, sem tabela paralela. |
-| Planos | `action_plans` | Agrupador das tarefas que vierem de um PDI. |
-| Clientes e contatos | `customers`, `customer_touchpoints`, `meetings` | Contexto de carteira e atividade (Etapa 6), nunca lido isoladamente como produtividade. |
-| CRM | `@sci/crm-hub` (Bitrix24, Pipedrive) | Etapa 6: atividades do CRM como contexto. O RH funciona sem Bitrix. Nenhuma IA nativa do Bitrix é presumida. |
-| Auditoria | `audit_logs` | Trilha de acesso e alteração de dados de pessoas. |
+| Recurso             | Tabela / módulo                                                        | Uso no RH                                                                                                                |
+| ------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Tarefas             | `action_tasks` (`owner_user_id`, status, prioridade, prazo, conclusão) | A ficha mostra as tarefas do usuário vinculado. As ações do PDI (Etapa 2) **viram `action_tasks`**, sem tabela paralela. |
+| Planos              | `action_plans`                                                         | Agrupador das tarefas que vierem de um PDI.                                                                              |
+| Clientes e contatos | `customers`, `customer_touchpoints`, `meetings`                        | Contexto de carteira e atividade (Etapa 6), nunca lido isoladamente como produtividade.                                  |
+| CRM                 | `@sci/crm-hub` (Bitrix24, Pipedrive)                                   | Etapa 6: atividades do CRM como contexto. O RH funciona sem Bitrix. Nenhuma IA nativa do Bitrix é presumida.             |
+| Auditoria           | `audit_logs`                                                           | Trilha de acesso e alteração de dados de pessoas.                                                                        |
 
 ## 5. Usuários e empresas
 
@@ -90,11 +90,11 @@ de Pessoas" (15 itens)     escopo: all | team | self (CTE              hr_positi
 
 Permissões novas no catálogo:
 
-| Permissão | Significado | Padrão |
-|---|---|---|
-| `hr.access` | Entrar no módulo; ver a própria ficha e a equipe (direta e indireta) | todos os papéis de sistema |
-| `hr.employees.read` | Ver todos os colaboradores da empresa | administrador |
-| `hr.employees.manage` | Cadastrar e alterar colaboradores, departamentos e cargos | administrador |
+| Permissão             | Significado                                                          | Padrão                     |
+| --------------------- | -------------------------------------------------------------------- | -------------------------- |
+| `hr.access`           | Entrar no módulo; ver a própria ficha e a equipe (direta e indireta) | todos os papéis de sistema |
+| `hr.employees.read`   | Ver todos os colaboradores da empresa                                | administrador              |
+| `hr.employees.manage` | Cadastrar e alterar colaboradores, departamentos e cargos            | administrador              |
 
 A empresa pode criar um papel "RH" com as três permissões em Configurações. As permissões de RH **não podem** ir
 para chaves de serviço (MCP/integrações): o escopo depende de quem é a pessoa, e uma chave não é uma pessoa.
@@ -150,13 +150,13 @@ Etapas seguintes, com o mesmo padrão (tenant_id + FKs compostas + RLS forçado)
 
 ## 9. Plano de implementação incremental
 
-| Etapa | Entrega | Situação |
-|---|---|---|
-| 1 | Menu RH (15 itens), departamentos, cargos, colaboradores, vínculo ao usuário, escopo por papel e hierarquia, ficha individual com histórico e tarefas do SCI, Dashboard RH, auditoria | **entregue** |
-| 2 | Perfil comportamental (próprio, não diagnóstico), competências por cargo, PDI com ações em `action_tasks`, feedbacks, treinamentos | próxima |
-| 3 | Ciclos de avaliação, avaliações com evidências, 9Box, metas, dashboard de performance | |
-| 4 | Pesquisa de clima, pulse e eNPS anônimos com proteção contra reidentificação | |
-| 5 | Scale AI \| People Intelligence (JEV + DeepSeek, mesmas permissões, confirmação humana) | |
-| 6 | People Analytics, produtividade em contexto, automações, atividades do Bitrix, retenção e exclusão LGPD | |
+| Etapa | Entrega                                                                                                                                                                               | Situação     |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| 1     | Menu RH (15 itens), departamentos, cargos, colaboradores, vínculo ao usuário, escopo por papel e hierarquia, ficha individual com histórico e tarefas do SCI, Dashboard RH, auditoria | **entregue** |
+| 2     | Perfil comportamental (próprio, não diagnóstico), competências por cargo, PDI com ações em `action_tasks`, feedbacks, treinamentos                                                    | próxima      |
+| 3     | Ciclos de avaliação, avaliações com evidências, 9Box, metas, dashboard de performance                                                                                                 |              |
+| 4     | Pesquisa de clima, pulse e eNPS anônimos com proteção contra reidentificação                                                                                                          |              |
+| 5     | Scale AI \| People Intelligence (JEV + DeepSeek, mesmas permissões, confirmação humana)                                                                                               |              |
+| 6     | People Analytics, produtividade em contexto, automações, atividades do Bitrix, retenção e exclusão LGPD                                                                               |              |
 
 Cada etapa só é marcada como pronta com migração, API, testes de escopo e isolamento, telas e documentação.

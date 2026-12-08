@@ -19,16 +19,23 @@ const { values } = parseArgs({
 });
 const url = process.env.DATABASE_OWNER_URL;
 if (!url || !values.env) {
-  console.error("uso: DATABASE_OWNER_URL=... import-demo-rh --env <staging|development> [--reset] [--admin-email E]");
+  console.error(
+    "uso: DATABASE_OWNER_URL=... import-demo-rh --env <staging|development> [--reset] [--admin-email E]",
+  );
   process.exit(1);
 }
 if (!["staging", "development"].includes(values.env)) {
-  console.error("recusado: a base demonstrativa é fictícia e só pode ser usada em homologação ou desenvolvimento");
+  console.error(
+    "recusado: a base demonstrativa é fictícia e só pode ser usada em homologação ou desenvolvimento",
+  );
   process.exit(1);
 }
 const db = createDatabase(url, { max: 2 });
 try {
-  const r = await importNexoraDemo(db, { reset: values.reset, extraAdminEmail: values["admin-email"] ?? null });
+  const r = await importNexoraDemo(db, {
+    reset: values.reset,
+    extraAdminEmail: values["admin-email"] ?? null,
+  });
   console.warn(`\nEmpresa de demonstração criada (tenant ${r.tenantId})`);
   console.warn(
     `  ${r.departments} departamentos · ${r.positions} cargos · ${r.employees} colaboradores · ${r.tasks} tarefas`,

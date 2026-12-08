@@ -96,7 +96,13 @@ export function EmployeeForm({
 
   return (
     <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <Input label="Nome completo" name="fullName" required maxLength={160} defaultValue={employee?.fullName} />
+      <Input
+        label="Nome completo"
+        name="fullName"
+        required
+        maxLength={160}
+        defaultValue={employee?.fullName}
+      />
       <Select label="Usuário do sistema (vínculo)" name="userId" defaultValue={employee?.userId ?? ""}>
         <option value="">Sem vínculo</option>
         {users.map((u) => (

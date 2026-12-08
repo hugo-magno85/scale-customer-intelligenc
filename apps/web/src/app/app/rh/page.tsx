@@ -25,7 +25,9 @@ export default function HrDashboardPage() {
     <>
       <PageHeader
         title="Dashboard RH"
-        subtitle={data ? `${SCOPE_TEXT[data.scope]}. Indicadores calculados só com o que está registrado.` : undefined}
+        subtitle={
+          data ? `${SCOPE_TEXT[data.scope]}. Indicadores calculados só com o que está registrado.` : undefined
+        }
         actions={
           me?.employee && (
             <Link
@@ -47,9 +49,15 @@ export default function HrDashboardPage() {
         <Empty title="Nenhum colaborador cadastrado">
           {manage ? (
             <>
-              Comece pelos <Link href="/app/rh/cargos" className="underline">departamentos e cargos</Link> e depois
-              cadastre os <Link href="/app/rh/colaboradores" className="underline">colaboradores</Link>, vinculando cada
-              um ao usuário que já existe no sistema.
+              Comece pelos{" "}
+              <Link href="/app/rh/cargos" className="underline">
+                departamentos e cargos
+              </Link>{" "}
+              e depois cadastre os{" "}
+              <Link href="/app/rh/colaboradores" className="underline">
+                colaboradores
+              </Link>
+              , vinculando cada um ao usuário que já existe no sistema.
             </>
           ) : (
             "Quando o RH cadastrar os colaboradores, os indicadores aparecem aqui."
@@ -86,7 +94,11 @@ export default function HrDashboardPage() {
             <Kpi
               label="Tempo médio de casa"
               value={data.avgTenureMonths === null ? "—" : `${fmt1(data.avgTenureMonths / 12)} a`}
-              hint={data.avgTenureMonths === null ? "sem datas de admissão" : `${fmt1(data.avgTenureMonths)} meses`}
+              hint={
+                data.avgTenureMonths === null
+                  ? "sem datas de admissão"
+                  : `${fmt1(data.avgTenureMonths)} meses`
+              }
               tone="blue"
               tip="Média, em anos, desde a admissão dos colaboradores ativos que têm data de admissão."
             />
@@ -146,7 +158,11 @@ export default function HrDashboardPage() {
                     t: "sem gestor",
                     d: "O gestor enxerga a ficha e a equipe; sem ele, só o RH vê.",
                   },
-                  { n: data.withoutPosition, t: "sem cargo", d: "O cargo será a base das competências da Etapa 2." },
+                  {
+                    n: data.withoutPosition,
+                    t: "sem cargo",
+                    d: "O cargo será a base das competências da Etapa 2.",
+                  },
                 ].map((x) => (
                   <li key={x.t} className="rounded-xl border border-line/70 bg-white/70 p-3.5">
                     <div className="text-sm">

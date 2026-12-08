@@ -13,8 +13,8 @@ export default function HrModulePage() {
     <>
       <PageHeader title={item.label} subtitle={item.description} />
       <Empty title={`Disponível na Etapa ${item.stage} do módulo RH`}>
-        Este item será liberado quando a etapa correspondente for concluída e validada. Nenhum dado de exemplo é
-        exibido.
+        Este item será liberado quando a etapa correspondente for concluída e validada. Nenhum dado de exemplo
+        é exibido.
       </Empty>
     </>
   );

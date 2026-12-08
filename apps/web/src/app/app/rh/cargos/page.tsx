@@ -36,7 +36,11 @@ export default function CargosPage() {
     const f = new FormData(e.currentTarget);
     const ok = await run(() =>
       api("/hr/departments", {
-        json: { name: f.get("name"), description: orNull(f.get("description")), parentId: orNull(f.get("parentId")) },
+        json: {
+          name: f.get("name"),
+          description: orNull(f.get("description")),
+          parentId: orNull(f.get("parentId")),
+        },
       }),
     );
     if (ok) setNewDept(false);
@@ -134,7 +138,10 @@ export default function CargosPage() {
                 <div className="min-w-0">
                   <div className="text-sm font-medium">{d.name}</div>
                   <div className="text-xs text-ink-soft">
-                    {[d.parentId ? `dentro de ${deptName(d.parentId) ?? "—"}` : null, `${d.activeEmployees} pessoa(s)`]
+                    {[
+                      d.parentId ? `dentro de ${deptName(d.parentId) ?? "—"}` : null,
+                      `${d.activeEmployees} pessoa(s)`,
+                    ]
                       .filter(Boolean)
                       .join(" · ")}
                   </div>

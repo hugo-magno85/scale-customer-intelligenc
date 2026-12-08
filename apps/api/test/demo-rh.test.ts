@@ -92,7 +92,9 @@ describe("Base demonstrativa Nexora — RH ponta a ponta", () => {
     expect(names).toEqual(["Camila Rocha", ...teamOf("Camila Rocha")].sort());
     const me = (await as("camila").get("/hr/me")).json();
     expect(me).toMatchObject({ scope: "team", teamSize: teamOf("Camila Rocha").length });
-    const outsider = list.items.length ? (await as("fernanda").get("/hr/employees?q=Mariana%20Costa")).json() : null;
+    const outsider = list.items.length
+      ? (await as("fernanda").get("/hr/employees?q=Mariana%20Costa")).json()
+      : null;
     expect((await as("camila").get(`/hr/employees/${outsider.items[0].id}`)).statusCode).toBe(404);
   });
 
@@ -134,12 +136,17 @@ describe("Base demonstrativa Nexora — RH ponta a ponta", () => {
     const r = await f.patch(`/hr/employees/${mariana}`, { managerId: ana });
     expect(r.json().managerName).toBe("Ana Oliveira");
     // gestor não pode ficar abaixo do próprio subordinado
-    expect((await f.patch(`/hr/employees/${id("Camila Rocha")}`, { managerId: mariana })).statusCode).toBe(400);
+    expect((await f.patch(`/hr/employees/${id("Camila Rocha")}`, { managerId: mariana })).statusCode).toBe(
+      400,
+    );
     // Camila continua vendo Mariana (agora indireta, via Ana)
     expect((await as("camila").get(`/hr/employees/${mariana}`)).statusCode).toBe(200);
 
     const before = (await f.get("/hr/dashboard")).json();
-    const term = await f.patch(`/hr/employees/${mariana}`, { status: "terminated", terminatedAt: new Date().toISOString().slice(0, 10) });
+    const term = await f.patch(`/hr/employees/${mariana}`, {
+      status: "terminated",
+      terminatedAt: new Date().toISOString().slice(0, 10),
+    });
     expect(term.statusCode).toBe(200);
     const after = (await f.get("/hr/dashboard")).json();
     expect(after.headcount).toBe(before.headcount - 1);
@@ -160,10 +167,14 @@ describe("Base demonstrativa Nexora — RH ponta a ponta", () => {
     const cs = depts.find((d: { name: string }) => d.name === "Customer Success");
     expect((await f.put(`/hr/departments/${cs.id}`, { name: cs.name, archived: true })).statusCode).toBe(400);
     const novo = (await f.post("/hr/departments", { name: "People Analytics", parentId: cs.id })).json();
-    expect((await f.put(`/hr/departments/${novo.id}`, { name: "People Analytics", archived: true })).statusCode).toBe(200);
+    expect(
+      (await f.put(`/hr/departments/${novo.id}`, { name: "People Analytics", archived: true })).statusCode,
+    ).toBe(200);
     expect((await f.get("/hr/departments")).json()).toHaveLength(8);
     const pos = (await f.get("/hr/positions")).json();
-    expect(pos.find((p: { title: string }) => p.title === "Head de Customer Success").activeEmployees).toBe(1);
+    expect(pos.find((p: { title: string }) => p.title === "Head de Customer Success").activeEmployees).toBe(
+      1,
+    );
   });
 
   it("isolamento: outras empresas não veem a Nexora", async () => {
