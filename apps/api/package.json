@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src test",
     "test": "vitest run",
-    "create-platform-admin": "tsx src/cli/create-platform-admin.ts"
+    "create-platform-admin": "tsx src/cli/create-platform-admin.ts",
+    "import-demo-rh": "tsx src/cli/import-demo-rh.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

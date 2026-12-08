@@ -4,6 +4,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Não lançado]
 
+### Empresa de demonstração Nexora (RH)
+
+- Base sintética de RH (100 colaboradores, 8 departamentos, 33 cargos, 80 tarefas) e CLI `import-demo-rh`, com o script `infrastructure/scripts/demo-rh.sh` só para homologação. Detalhes em `docs/rh/01-demo-nexora.md`.
+- Correção: o formulário de edição de colaborador agora só abre com as listas carregadas. Antes, salvar rápido podia apagar o departamento, o cargo ou o gestor.
+
 ### RH | Gestão de Pessoas — Etapa 1 (fundação)
 
 - Diagnóstico de arquitetura e plano do módulo em `docs/rh/00-diagnostico-arquitetura.md`.

@@ -32,10 +32,14 @@ export function EmployeeForm({
   onSaved: (e: Employee) => void;
   onCancel: () => void;
 }) {
-  const depts = useApi<Department[]>("/hr/departments").data ?? [];
-  const positions = useApi<Position[]>("/hr/positions").data ?? [];
-  const people = useApi<EmployeeList>("/hr/employees?status=active&limit=500").data?.items ?? [];
-  const linkable = useApi<LinkableUser[]>("/hr/linkable-users").data ?? [];
+  const deptsQ = useApi<Department[]>("/hr/departments");
+  const positionsQ = useApi<Position[]>("/hr/positions");
+  const peopleQ = useApi<EmployeeList>("/hr/employees?status=active&limit=500");
+  const linkableQ = useApi<LinkableUser[]>("/hr/linkable-users");
+  const depts = deptsQ.data ?? [];
+  const positions = positionsQ.data ?? [];
+  const people = peopleQ.data?.items ?? [];
+  const linkable = linkableQ.data ?? [];
   const [status, setStatus] = useState(employee?.status ?? "active");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -80,6 +84,14 @@ export function EmployeeForm({
     } finally {
       setSaving(false);
     }
+  }
+
+  // Só abre com as listas carregadas: um <select> renderizado sem as opções perde o valor atual
+  // (defaultValue não é reaplicado) e salvaria departamento, cargo ou gestor vazios.
+  const loadError = deptsQ.error ?? positionsQ.error ?? peopleQ.error ?? linkableQ.error;
+  if (loadError) return <ErrorText>{loadError}</ErrorText>;
+  if (!deptsQ.data || !positionsQ.data || !peopleQ.data || !linkableQ.data) {
+    return <p className="text-sm text-ink-soft">Carregando o formulário…</p>;
   }
 
   return (
